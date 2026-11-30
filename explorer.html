@@ -20,12 +20,14 @@
 <label>Colors <select id="clr" aria-label="Color scheme"><option value="chord" selected>Chord tones (R/3/5/7)</option><option value="degree">Rainbow by degree</option></select></label>
 </div>
 <div class="bar">
+<button id="add" class="btn" type="button">+ Add to gallery</button>
 <a id="dl" class="btn" href="#" download="bass-fretboard.pdf">Download PDF</a>
 <button id="share" class="btn" type="button">Copy link</button>
 <button id="reset" class="btn" type="button">Reset</button>
 </div>
+<div id="chips" class="chips"></div>
 <p id="note" class="note" role="status" aria-live="polite"></p>
-<div id="prev" class="prev"></div>
+<div id="prev"></div>
 <script src="js/theory.js"></script>
 <script src="js/render.js"></script>
 <script src="js/fretboard.js"></script>
@@ -41,45 +43,68 @@ const T=BM.theory;
 root.innerHTML=T.NAMES_SHARP.map((n,i)=>{const fl=T.NAMES_FLAT[i];const label=fl!==n?`${n} / ${fl}`:n;return `<option value="${i}">${label}</option>`}).join('');
 scale.innerHTML=T.SCALE_GROUPS.map(gr=>`<optgroup label="${gr.label}">${gr.keys.map(k=>`<option value="${k}">${T.SCALE_LABELS[k]}</option>`).join('')}</optgroup>`).join('');
 
-function collect(){const o={};FIELDS.forEach(f=>o[f]=el(f).value);return o;}
-function applyState(s){FIELDS.forEach(f=>{if(s[f]!=null&&s[f]!==''&&[...el(f).options].some(o=>o.value==s[f]))el(f).value=s[f];});}
+let gallery=[]; // pinned diagrams: [{root:Number, scaleType:String}]
+
+function spellFlags(){return acc.value==='auto'?null:acc.value==='flat';}
+function sharedCfg(){return {strings:+str.value,frets:+frt.value,real:spc.value==='real',labels:lbl.value,scheme:clr.value,useFlats:spellFlags()};}
+function currentCfg(){return Object.assign(sharedCfg(),{root:+root.value,scaleType:scale.value});}
+function ssFor(ns){return ns>=6?24:ns===5?27:30;}
+function diagName(d){const uf=spellFlags();return T.pcName(d.root,uf!=null?uf:T.prefersFlats(d.root))+' '+T.SCALE_LABELS[d.scaleType];}
+
+function parseGallery(str){return (str||'').split(',').filter(Boolean).map(tok=>{const p=tok.split('.');return {root:+p[0],scaleType:p[1]};}).filter(d=>T.SCALES[d.scaleType]&&d.root>=0&&d.root<=11);}
+
+function collect(){const o={};FIELDS.forEach(f=>o[f]=el(f).value);o.g=gallery.map(d=>d.root+'.'+d.scaleType).join(',');return o;}
+function applyState(s){FIELDS.forEach(f=>{if(s[f]!=null&&s[f]!==''&&[...el(f).options].some(o=>o.value==s[f]))el(f).value=s[f];});if(s.g!=null)gallery=parseGallery(s.g);}
 function loadState(){
-const q=new URLSearchParams(location.search);
-if([...q.keys()].some(k=>FIELDS.includes(k))){const o={};FIELDS.forEach(f=>{if(q.has(f))o[f]=q.get(f)});return o;}
+const q=new URLSearchParams(location.search),keys=FIELDS.concat('g');
+if([...q.keys()].some(k=>keys.includes(k))){const o={};keys.forEach(f=>{if(q.has(f))o[f]=q.get(f)});return o;}
 try{return JSON.parse(localStorage.getItem(STORE))||{}}catch(e){return {}}
 }
-function saveState(){const s=collect();try{localStorage.setItem(STORE,JSON.stringify(s))}catch(e){}history.replaceState(null,'','?'+new URLSearchParams(s).toString());}
+function saveState(){const s=collect();try{localStorage.setItem(STORE,JSON.stringify(s))}catch(e){}
+const q=new URLSearchParams();Object.entries(s).forEach(([k,v])=>{if(v!=='')q.set(k,v)});history.replaceState(null,'','?'+q.toString());}
 
-function cfgFromUI(){
-const rootPc=+root.value;
-const useFlats=acc.value==='auto'?null:acc.value==='flat';
-return {root:rootPc,scaleType:scale.value,strings:+str.value,frets:+frt.value,real:spc.value==='real',labels:lbl.value,scheme:clr.value,useFlats};
+function renderChips(){
+if(!gallery.length){chips.innerHTML='';return;}
+chips.innerHTML='<span class="chips-label">Gallery:</span>'+gallery.map((d,i)=>`<span class="chip">${diagName(d)}<button data-i="${i}" aria-label="Remove ${diagName(d)}">×</button></span>`).join('')+'<button id="clearg" class="btn btn-sm" type="button">Clear all</button>';
+chips.querySelectorAll('.chip button').forEach(b=>b.addEventListener('click',()=>{gallery.splice(+b.dataset.i,1);go();}));
+const cg=el('clearg');if(cg)cg.addEventListener('click',()=>{gallery=[];go();});
+}
+
+function buildPages(){
+const shared=sharedCfg(),ss=ssFor(shared.strings),M=42;
+if(!gallery.length){
+  const W=820,ops=[];let y=BM.explorer.drawDiagram(ops,M,W,20,ss,currentCfg());y=BM.explorer.drawLegend(ops,M,W,y+6,currentCfg());
+  return [{W,H:y+10,ops}];
+}
+const pageW=792,pageH=612,pages=[];let ops=[],y=24;
+const dh=BM.explorer.diagramHeight(ss,shared.strings)+BM.explorer.DIAGRAM_GAP;
+const flush=()=>{if(ops.length){BM.explorer.drawSchemeLegend(ops,M,pageW,pageH-22,shared.scheme);pages.push({W:pageW,H:pageH,ops});ops=[];y=24;}};
+for(const d of gallery){
+  if(y+dh>pageH-44&&ops.length)flush();
+  y=BM.explorer.drawDiagram(ops,M,pageW,y,ss,Object.assign({},shared,{root:d.root,scaleType:d.scaleType}))+BM.explorer.DIAGRAM_GAP;
+}
+flush();
+return pages;
 }
 
 function go(){
-const cfg=cfgFromUI();
-const M=42,W=820,ss=cfg.strings>=6?24:cfg.strings===5?27:30;
-const ops=[];
-let y=20;
-y=BM.explorer.drawDiagram(ops,M,W,y,ss,cfg);
-y=BM.explorer.drawLegend(ops,M,W,y+6,cfg);
-const H=y+10;
-const p={W,H,ops};
-prev.innerHTML=BM.svg(p);
-prev.style.maxWidth=(W+40)+'px';
-dl.href='data:application/pdf;base64,'+btoa(BM.pdf(p,1));
-const name=(T.pcName(cfg.root,cfg.useFlats!=null?cfg.useFlats:T.prefersFlats(cfg.root))).replace('#','sharp').replace('b','flat');
-dl.download=`bass-${name}-${cfg.scaleType}-${cfg.strings}str.pdf`;
+renderChips();
+const pages=buildPages();
+prev.innerHTML=pages.map(p=>`<div class="page" style="max-width:${p.W+2}px">${BM.svg(p)}</div>`).join('');
+dl.href='data:application/pdf;base64,'+btoa(BM.pdfMulti(pages));
+const cfg=currentCfg(),nm=T.pcName(cfg.root,cfg.useFlats!=null?cfg.useFlats:T.prefersFlats(cfg.root)).replace('#','sharp').replace('b','flat');
+dl.download=gallery.length?`bass-gallery-${gallery.length}-diagrams.pdf`:`bass-${nm}-${cfg.scaleType}-${cfg.strings}str.pdf`;
 saveState();
 }
 
 FIELDS.forEach(f=>el(f).addEventListener('input',go));
+add.addEventListener('click',()=>{gallery.push({root:+root.value,scaleType:scale.value});note.textContent=`Added ${diagName({root:+root.value,scaleType:scale.value})} to the gallery.`;go();});
 share.addEventListener('click',async()=>{
 saveState();
 try{await navigator.clipboard.writeText(location.href);note.textContent='Link copied to clipboard.'}
-catch(e){note.textContent='Copy the URL from the address bar to share this diagram.'}
+catch(e){note.textContent='Copy the URL from the address bar to share this.'}
 });
-reset.addEventListener('click',()=>{try{localStorage.removeItem(STORE)}catch(e){}applyState(DEFAULTS);go();note.textContent='Reset to defaults.';});
+reset.addEventListener('click',()=>{try{localStorage.removeItem(STORE)}catch(e){}gallery=[];applyState(DEFAULTS);go();note.textContent='Reset to defaults.';});
 
 applyState(Object.assign({},DEFAULTS,loadState()));
 go();

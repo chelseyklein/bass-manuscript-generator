@@ -76,5 +76,17 @@
     return cy + 20;
   }
 
-  BM.explorer = { STRING_NAMES, TITLE_GAP, FRET_LABEL, DIAGRAM_GAP, colorFor, labelText, buildHighlights, diagramHeight, drawDiagram, drawLegend };
+  // Scheme legend (one per gallery page): explains the colors generically, since a
+  // gallery mixes scales whose intervals differ.
+  function drawSchemeLegend(ops, M, W, y, scheme) {
+    const dot = (x, g, lbl) => { ops.push({ t: 'c', x, y, r: 5, g }); ops.push({ t: 't', x: x + 8, y: y + 3, s: lbl, sz: 9, g: .2, mid: 0 }); };
+    let x = M;
+    ops.push({ t: 't', x, y: y + 3, s: 'Colors:', sz: 9, g: .3, mid: 0 }); x += 42;
+    if (scheme === 'degree') { dot(x, [.85, .20, .20], 'root'); x += 58; dot(x, hsl2rgb(160, .6, .5), 'by scale degree'); }
+    else {
+      for (const [g, lbl] of [[[.85, .20, .20], 'root'], [[.20, .62, .36], '3rd'], [[.20, .47, .80], '5th'], [[.90, .55, .15], '7th'], [[.46, .50, .58], 'other']]) { dot(x, g, lbl); x += 20 + lbl.length * 5.4 + 14; }
+    }
+  }
+
+  BM.explorer = { STRING_NAMES, TITLE_GAP, FRET_LABEL, DIAGRAM_GAP, colorFor, labelText, buildHighlights, diagramHeight, drawDiagram, drawLegend, drawSchemeLegend };
 })();
