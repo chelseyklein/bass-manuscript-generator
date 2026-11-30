@@ -4,21 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Bass manuscript generator</title>
-<style>
-body{font-family:system-ui,-apple-system,sans-serif;margin:24px;background:#f4f4f2;color:#222}
-h1{font-size:18px;margin:0 0 14px}
-.bar{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin-bottom:8px;font-size:14px}
-label{display:flex;flex-direction:column;gap:2px;font-size:12px;color:#555}
-label select,label input{font-size:14px;padding:4px 6px;color:#222}
-.btn{padding:6px 14px;border:1px solid #888;border-radius:6px;color:#222;text-decoration:none;background:#fff;cursor:pointer;font-size:14px}
-.btn:hover{background:#eee}
-#note{font-size:13px;color:#a05a00;min-height:18px;margin:4px 0 12px}
-#prev{background:#fff;max-width:620px;margin:0 auto;box-shadow:0 0 0 1px #ddd}
-@media(max-width:640px){body{margin:12px}#prev{max-width:100%!important}}
-</style>
+<link rel="stylesheet" href="css/app.css">
 </head>
 <body>
 <h1>Bass manuscript generator</h1>
+<nav><a href="index.html" aria-current="page">Manuscript</a> &middot; <a href="explorer.html">Key / scale explorer</a></nav>
 <div class="bar">
 <label>Orientation <select id="ori" aria-label="Orientation"><option value="p">Portrait</option><option value="l">Landscape</option></select></label>
 <label>Fretboard <select id="fb" aria-label="Fretboard diagram"><option value="each">Every system</option><option value="top">Once at top</option><option value="none">None</option></select></label>
@@ -37,97 +27,11 @@ label select,label input{font-size:14px;padding:4px 6px;color:#222}
 </div>
 <p id="note" role="status" aria-live="polite"></p>
 <div id="prev"></div>
+<script src="js/theory.js"></script>
+<script src="js/render.js"></script>
+<script src="js/fretboard.js"></script>
+<script src="js/manuscript.js"></script>
 <script>
-const BLUE=[.55,.71,.88],RED=[.86,.36,.36];
-function build(o){
-let W=o.paper==='a4'?595.28:612,H=o.paper==='a4'?841.89:792;
-if(o.land){const t=W;W=H;H=t}
-const M=36,ops=[];
-const L=(a,b,c,d,w,g)=>ops.push({t:'l',a,b,c,d,w,g:g||0});
-const C=(x,y,r,g)=>ops.push({t:'c',x,y,r,g:g||0});
-const T=(x,y,s,sz,g,mid)=>ops.push({t:'t',x,y,s,sz,g:g||0,mid});
-const ns=o.str,names={4:['G','D','A','E'],5:['G','D','A','E','B'],6:['C','G','D','A','E','B']}[ns]||['G','D','A','E'];
-const drawFB=(fy,ss,big)=>{
-  const fh=(ns-1)*ss,nx=M+16,ex=W-M,N=o.frt;
-  const pos=f=>o.real?nx+(ex-nx)*(1-Math.pow(2,-f/12))/(1-Math.pow(2,-N/12)):nx+f*(ex-nx)/N;
-  for(const f of [3,5,7,9,12,15,17,19,21,24]){
-    if(f>N)continue;
-    const a=pos(f-1),b=pos(f),cx=(a+b)/2,r=Math.min(big?2.6:2,(b-a)/4);
-    if(f==12||f==24){C(cx,fy+.5*ss,r,.72);C(cx,fy+(ns-1.5)*ss,r,.72)}else C(cx,fy+1.5*ss,r,.72);
-    T(cx,fy+fh+(big?10:8),String(f),big?7:6,.45,1);
-  }
-  for(let f=1;f<=N;f++){const x=pos(f);L(x,fy,x,fy+fh,.6,.35)}
-  for(let k=0;k<ns;k++){L(nx,fy+k*ss,ex,fy+k*ss,.5+k*.2);T(M+2,fy+k*ss+(big?2.8:2.3),names[k],big?8:6.5,.3)}
-  L(nx,fy-.3,nx,fy+fh+.3,3);
-};
-const topNotes=o.notes&&o.npos=='top';
-let top=30;const bot=H-30;
-if(o.fb=='top'){top=90;const ss=ns>=6?9:ns==5?10:12;drawFB(top,ss,1);top+=(ns-1)*ss+(topNotes?30:56);}
-const fss=ns>=6?6.5:ns==5?7.5:9,ffh=(ns-1)*fss,s=7,sh=28,ts=6.5,th=(ns-1)*ts,g2=30,rule=20.25,g3=16,g4=o.tab?16:26;
-const drawNotes=(y,lines)=>{for(let k=1;k<=lines;k++)L(M,y+k*rule,W-M,y+k*rule,.5,BLUE);L(M+48,y+2,M+48,y+lines*rule+3,.6,RED);return lines*rule+g3;};
-if(topNotes)top+=drawNotes(top,o.notes);
-const headroom=topNotes?20:0;
-const perNotes=o.notes&&o.npos!='top'?o.notes:0;
-const bh=headroom+(perNotes?perNotes*rule+g3:0)+sh+(o.tab?g2+th:0)+(o.fb=='each'?g4+ffh+8:0);
-const maxN=Math.max(1,Math.floor((bot-top)/(bh+10))),n=Math.min(o.sys,maxN),slot=(bot-top)/n;
-for(let i=0;i<n;i++){
-  let y=top+i*slot+(slot-bh)/2+headroom;
-  if(perNotes)y+=drawNotes(y,perNotes);
-  for(let k=0;k<5;k++)L(M,y+k*s,W-M,y+k*s,.6);
-  const x=M+8;
-  ops.push({t:'p',w:1.4,d:[['M',x,y+s],['C',x,y-.3*s,x+2.2*s,y-.35*s,x+2.3*s,y+s],['C',x+2.4*s,y+2.3*s,x+1.2*s,y+3.3*s,x-.2*s,y+3.9*s]]});
-  C(x+.35*s,y+s,.42*s);C(x+3*s,y+.5*s,.2*s);C(x+3*s,y+1.5*s,.2*s);
-  let end=y+sh;
-  if(o.tab){
-    const ty=y+sh+g2;
-    for(let k=0;k<ns;k++)L(M,ty+k*ts,W-M,ty+k*ts,.5);
-    ['T','A','B'].forEach((c,j)=>T(M+11,ty+th*(2*j+1)/6+2.6,c,ns==5?8:7,0,1));
-    end=ty+th;
-  }
-  L(M,y,M,end,.8);L(W-M,y,W-M,end,.8);
-  if(o.fb=='each')drawFB(end+g4,fss,0);
-}
-return {W,H,ops,n};}
-
-function svg(p){
-let h=`<svg viewBox="0 0 ${p.W} ${p.H}" width="100%" xmlns="http://www.w3.org/2000/svg">`;
-const col=g=>{const a=Array.isArray(g)?g:[g,g,g];return `rgb(${a.map(v=>Math.round(v*255)).join(',')})`};
-for(const o of p.ops){
-  if(o.t=='l')h+=`<line x1="${o.a}" y1="${o.b}" x2="${o.c}" y2="${o.d}" stroke="${col(o.g)}" stroke-width="${o.w}"/>`;
-  else if(o.t=='c')h+=`<circle cx="${o.x}" cy="${o.y}" r="${o.r}" fill="${col(o.g)}"/>`;
-  else if(o.t=='t')h+=`<text x="${o.x}" y="${o.y}" font-size="${o.sz}" font-family="Helvetica,Arial,sans-serif" fill="${col(o.g)}" ${o.mid?'text-anchor="middle"':''}>${o.s}</text>`;
-  else h+=`<path d="${o.d.map(q=>q[0]+q.slice(1).join(' ')).join(' ')}" fill="none" stroke="#000" stroke-width="${o.w}" stroke-linecap="round"/>`;
-}
-return h+'</svg>';}
-
-function pdf(p,pages){
-const f=v=>v.toFixed(2),Y=y=>f(p.H-y);let c='';
-const SC=g=>Array.isArray(g)?`${g.join(' ')} RG`:`${g} G`;
-for(const o of p.ops){
-  if(o.t=='l')c+=`q ${o.w} w ${SC(o.g)} ${f(o.a)} ${Y(o.b)} m ${f(o.c)} ${Y(o.d)} l S Q\n`;
-  else if(o.t=='c'){
-    const r=o.r,k=.5523*r,x=o.x,y=p.H-o.y;
-    c+=`q ${o.g} g ${f(x+r)} ${f(y)} m ${f(x+r)} ${f(y+k)} ${f(x+k)} ${f(y+r)} ${f(x)} ${f(y+r)} c ${f(x-k)} ${f(y+r)} ${f(x-r)} ${f(y+k)} ${f(x-r)} ${f(y)} c ${f(x-r)} ${f(y-k)} ${f(x-k)} ${f(y-r)} ${f(x)} ${f(y-r)} c ${f(x+k)} ${f(y-r)} ${f(x+r)} ${f(y-k)} ${f(x+r)} ${f(y)} c f Q\n`;
-  }
-  else if(o.t=='t'){const x=o.mid?o.x-o.s.length*o.sz*.3:o.x;c+=`BT /F1 ${o.sz} Tf ${o.g} g ${f(x)} ${Y(o.y)} Td (${o.s}) Tj ET\n`}
-  else{
-    c+=`q 1 J 1 j ${o.w} w 0 G `;
-    for(const q of o.d){if(q[0]=='M')c+=`${f(q[1])} ${Y(q[2])} m `;else c+=`${f(q[1])} ${Y(q[2])} ${f(q[3])} ${Y(q[4])} ${f(q[5])} ${Y(q[6])} c `}
-    c+='S Q\n';
-  }
-}
-const ob=[null,'<< /Type /Catalog /Pages 2 0 R >>',null,'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',`<< /Length ${c.length} >>\nstream\n${c}\nendstream`];
-const kids=[];
-for(let i=0;i<pages;i++){kids.push(`${5+i} 0 R`);ob.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${f(p.W)} ${f(p.H)}] /Resources << /Font << /F1 3 0 R >> >> /Contents 4 0 R >>`)}
-ob[2]=`<< /Type /Pages /Kids [${kids.join(' ')}] /Count ${pages} >>`;
-let out='%PDF-1.4\n';const off=[];
-for(let i=1;i<ob.length;i++){off[i]=out.length;out+=`${i} 0 obj\n${ob[i]}\nendobj\n`}
-const x=out.length;
-out+=`xref\n0 ${ob.length}\n0000000000 65535 f \n`;
-for(let i=1;i<ob.length;i++)out+=String(off[i]).padStart(10,'0')+' 00000 n \n';
-out+=`trailer\n<< /Size ${ob.length} /Root 1 0 R >>\nstartxref\n${x}\n%%EOF`;
-return out;}
-
 const FIELDS=['ori','fb','spc','tab','nts','npos','sys','str','frt','pap','pgs'];
 const DEFAULTS={ori:'p',fb:'each',spc:'real',tab:'1',nts:'2',npos:'each',sys:'5',str:'4',frt:'12',pap:'letter',pgs:'4'};
 const STORE='bass-manuscript-settings';
@@ -166,11 +70,11 @@ history.replaceState(null,'','?'+new URLSearchParams(s).toString());
 function go(){
 const o={land:ori.value=='l',fb:fb.value,real:spc.value=='real',tab:tab.value=='1',notes:+nts.value,npos:npos.value,sys:+sys.value,str:+str.value,frt:+frt.value,paper:pap.value};
 let n=Math.max(1,Math.min(50,Math.round(+pgs.value)||1));
-const p=build(o);
-prev.innerHTML=svg(p);
+const p=BM.build(o);
+prev.innerHTML=BM.svg(p);
 note.textContent=msg+(p.n<o.sys?`Only ${p.n} systems fit with this layout, so the page uses ${p.n}.`:'');
 msg='';
-dl.href='data:application/pdf;base64,'+btoa(pdf(p,n));
+dl.href='data:application/pdf;base64,'+btoa(BM.pdf(p,n));
 dl.download=`bass-manuscript-${o.land?'landscape':'portrait'}-${o.str}str-${o.frt}fret-${p.n}up.pdf`;
 saveState();
 }
