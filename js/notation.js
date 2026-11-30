@@ -136,6 +136,19 @@
     }
   }
 
+  // Tuplet bracket + "3" above a group (up to 3 items).
+  function drawTuplet(ops, sys, items) {
+    if (!items.length) return;
+    const s = sys.s, half = s / 2, xs = items.map(it => it.x);
+    const xL = Math.min.apply(null, xs) - s * 0.5, xR = Math.max.apply(null, xs) + s * 0.5, mid = (xL + xR) / 2;
+    const yTop = Math.min.apply(null, items.map(it => sys.staffY + it.ev.step * half)) - s * 3.7, gap = s * 0.7;
+    ops.push({ t: 'l', a: xL, b: yTop, c: xL, d: yTop + s * 0.5, w: 1, g: .2 });
+    ops.push({ t: 'l', a: xR, b: yTop, c: xR, d: yTop + s * 0.5, w: 1, g: .2 });
+    ops.push({ t: 'l', a: xL, b: yTop, c: mid - gap, d: yTop, w: 1, g: .2 });
+    ops.push({ t: 'l', a: mid + gap, b: yTop, c: xR, d: yTop, w: 1, g: .2 });
+    ops.push({ t: 't', x: mid, y: yTop + s * 0.45, s: '3', sz: s * 1.3, g: .2, mid: 1 });
+  }
+
   // Lay out events over the systems. opts: {color, showGrid}. Returns {ops, positions}.
   function layout(events, systems, ts, mps, opts) {
     opts = opts || {};
@@ -155,6 +168,15 @@
         const it = grp.item;
         if (it.ev.kind === 'rest') drawRest(ops, positions, sys, it.x, it.ev, it.ev._i);
         else drawNote(ops, positions, sys, it.x, it.ev, it.ev._i, opts.color);
+      }
+      // tuplet brackets over runs of tuplet events, chunked in threes
+      let k = 0;
+      while (k < placed.length) {
+        if (placed[k].ev.tuplet === 3) {
+          let e = k; while (e + 1 < placed.length && placed[e + 1].ev.tuplet === 3) e++;
+          for (let a = k; a <= e; a += 3) drawTuplet(ops, sys, placed.slice(a, Math.min(a + 3, e + 1)));
+          k = e + 1;
+        } else k++;
       }
     });
     return { ops, positions };

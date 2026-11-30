@@ -70,6 +70,13 @@ ok('beamed eighths: a thick beam line', Lb.ops.some(o => o.t === 'l' && o.w > 2)
 const Ls = N.layout([note(4, 'sixteenth'), note(4, 'sixteenth')], p.systems, { num: 4, den: 4 }, 2, { color });
 ok('beamed sixteenths: 2 beam lines', Ls.ops.filter(o => o.t === 'l' && o.w > 2).length === 2);
 
+// Triplets
+const trip = (step, dur) => ({ kind: 'note', step, dur, dots: 0, tuplet: 3 });
+ok('eighth triplet x3 = one quarter beat', close(N.eventDuration(trip(4, 'eighth')) * 3, 0.25));
+const Lt = N.layout([trip(4, 'eighth'), trip(3, 'eighth'), trip(2, 'eighth')], p.systems, { num: 4, den: 4 }, 2, { color });
+ok('triplet draws a "3"', Lt.ops.some(o => o.t === 't' && o.s === '3'));
+ok('triplet eighths beam (no flags)', Lt.ops.filter(o => o.t === 'p').length === 0 && Lt.ops.some(o => o.t === 'l' && o.w > 2));
+
 // Hit-testing round-trip
 const L5 = N.layout([note(4, 'quarter'), note(2, 'quarter')], p.systems, { num: 4, den: 4 }, 2, { color });
 const pos = L5.positions[1];

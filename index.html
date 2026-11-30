@@ -37,6 +37,7 @@
 <div class="bar">
 <label>Duration <select id="dur" aria-label="Note duration"><option value="whole">Whole</option><option value="half">Half</option><option value="quarter" selected>Quarter</option><option value="eighth">Eighth</option><option value="sixteenth">16th</option></select></label>
 <label>Dotted <select id="dot" aria-label="Dotted"><option value="0">No</option><option value="1">Yes</option></select></label>
+<label>Triplet <select id="trip" aria-label="Triplet"><option value="0">No</option><option value="1">Yes</option></select></label>
 <label>Time sig <select id="ts" aria-label="Time signature"><option>4/4</option><option>3/4</option><option>2/4</option><option>6/8</option><option>5/4</option><option>12/8</option></select></label>
 <label>Measures/line <select id="mps" aria-label="Measures per system"><option>1</option><option selected>2</option><option>3</option><option>4</option></select></label>
 <button id="undo" class="btn" type="button">Undo note</button>
@@ -52,8 +53,8 @@
 <script src="js/doc.js"></script>
 <script src="js/manuscript.js"></script>
 <script>
-const FIELDS=['ori','fb','spc','tab','nts','npos','sys','str','frt','pap','pgs','hl','hlroot','pdfmode','dur','dot','ts','mps'];
-const DEFAULTS={ori:'p',fb:'each',spc:'real',tab:'1',nts:'2',npos:'each',sys:'5',str:'4',frt:'12',pap:'letter',pgs:'4',hl:'off',hlroot:'0',pdfmode:'filled',dur:'quarter',dot:'0',ts:'4/4',mps:'2'};
+const FIELDS=['ori','fb','spc','tab','nts','npos','sys','str','frt','pap','pgs','hl','hlroot','pdfmode','dur','dot','trip','ts','mps'];
+const DEFAULTS={ori:'p',fb:'each',spc:'real',tab:'1',nts:'2',npos:'each',sys:'5',str:'4',frt:'12',pap:'letter',pgs:'4',hl:'off',hlroot:'0',pdfmode:'filled',dur:'quarter',dot:'0',trip:'0',ts:'4/4',mps:'2'};
 const STORE='bass-manuscript-settings';
 const DOCSTORE='bass-manuscript-doc';
 const el=id=>document.getElementById(id);
@@ -77,7 +78,7 @@ function collect(){const o={};FIELDS.forEach(f=>o[f]=el(f).value);return o;}
 
 function applyState(s){
 // order matters: orientation must be set before setFrets, frets after
-['ori','str','pap','fb','spc','tab','nts','npos','sys','pgs','hl','hlroot','pdfmode','dur','dot','ts','mps'].forEach(f=>{if(s[f]!=null&&s[f]!=='')el(f).value=s[f];});
+['ori','str','pap','fb','spc','tab','nts','npos','sys','pgs','hl','hlroot','pdfmode','dur','dot','trip','ts','mps'].forEach(f=>{if(s[f]!=null&&s[f]!=='')el(f).value=s[f];});
 setFrets();
 if(s.frt!=null&&[...frt.options].some(o=>o.value==s.frt))frt.value=s.frt;
 }
@@ -149,13 +150,13 @@ if(mode.value==='text'){
   const hn=BM.notation.hitEvent(NOTEPOS,sx,sy);
   if(hn>=0){doc.events.splice(hn,1);go();return;}
   const step=BM.doc.pitchAt(GEO,sx,sy);if(step==null)return;
-  doc.events.push({kind:'note',step,dur:dur.value,dots:+dot.value,tuplet:0});
-  go();note.textContent='Added '+(+dot.value?'dotted ':'')+dur.value+' '+BM.doc.staffPitchName(step)+'.';
+  doc.events.push({kind:'note',step,dur:dur.value,dots:+dot.value,tuplet:+trip.value?3:0});
+  go();note.textContent='Added '+(+trip.value?'triplet ':'')+(+dot.value?'dotted ':'')+dur.value+' '+BM.doc.staffPitchName(step)+'.';
 }else if(mode.value==='rest'){
   const hn=BM.notation.hitEvent(NOTEPOS,sx,sy);
   if(hn>=0){doc.events.splice(hn,1);go();return;}
-  doc.events.push({kind:'rest',dur:dur.value,dots:+dot.value,tuplet:0});
-  go();note.textContent='Added '+(+dot.value?'dotted ':'')+dur.value+' rest.';
+  doc.events.push({kind:'rest',dur:dur.value,dots:+dot.value,tuplet:+trip.value?3:0});
+  go();note.textContent='Added '+(+trip.value?'triplet ':'')+(+dot.value?'dotted ':'')+dur.value+' rest.';
 }else if(mode.value==='erase'){
   const hn=BM.notation.hitEvent(NOTEPOS,sx,sy);if(hn>=0){doc.events.splice(hn,1);go();return;}
   const ha=BM.doc.hitAnnotation(doc,GEO,sx,sy);if(ha>=0){doc.annotations.splice(ha,1);go();}
@@ -179,7 +180,7 @@ rd.readAsText(f);e.target.value='';
 clrdoc.addEventListener('click',()=>{doc=BM.doc.create();go();note.textContent='Cleared annotations and notes.';});
 
 ori.addEventListener('input',()=>{setFrets();go()});
-[fb,spc,tab,nts,npos,sys,str,frt,pap,pgs,hl,hlroot,pdfmode,dur,dot,ts,mps].forEach(e=>e.addEventListener('input',go));
+[fb,spc,tab,nts,npos,sys,str,frt,pap,pgs,hl,hlroot,pdfmode,dur,dot,trip,ts,mps].forEach(e=>e.addEventListener('input',go));
 share.addEventListener('click',async()=>{
 saveState();
 try{await navigator.clipboard.writeText(location.href);note.textContent='Link copied to clipboard.'}
