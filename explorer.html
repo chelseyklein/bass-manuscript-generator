@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bass key / scale explorer</title>
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<h1>Bass key / scale explorer</h1>
+<nav><a href="index.html">Manuscript</a> &middot; <a href="explorer.html" aria-current="page">Key / scale explorer</a></nav>
+<div class="bar">
+<label>Root <select id="root" aria-label="Root note"></select></label>
+<label>Scale / chord <select id="scale" aria-label="Scale or chord type"></select></label>
+<label>Strings <select id="str" aria-label="Number of strings"><option value="4">4-string</option><option value="5">5-string</option><option value="6">6-string</option></select></label>
+<label>Frets <select id="frt" aria-label="Number of frets"><option value="12">12</option><option value="15">15</option><option value="17">17</option><option value="22">22</option><option value="24" selected>24</option></select></label>
+<label>Spacing <select id="spc" aria-label="Fret spacing"><option value="even" selected>Even</option><option value="real">Realistic</option></select></label>
+<label>Labels <select id="lbl" aria-label="Marker labels"><option value="note" selected>Note names</option><option value="degree">Scale degree</option><option value="interval">Interval</option><option value="none">None</option></select></label>
+<label>Spelling <select id="acc" aria-label="Accidental spelling"><option value="auto" selected>Auto</option><option value="sharp">Sharps</option><option value="flat">Flats</option></select></label>
+<label>Colors <select id="clr" aria-label="Color scheme"><option value="chord" selected>Chord tones (R/3/5/7)</option><option value="degree">Rainbow by degree</option></select></label>
+</div>
+<div class="bar">
+<a id="dl" class="btn" href="#" download="bass-fretboard.pdf">Download PDF</a>
+<button id="share" class="btn" type="button">Copy link</button>
+<button id="reset" class="btn" type="button">Reset</button>
+</div>
+<p id="note" class="note" role="status" aria-live="polite"></p>
+<div id="prev" class="prev"></div>
+<script src="js/theory.js"></script>
+<script src="js/render.js"></script>
+<script src="js/fretboard.js"></script>
+<script src="js/explorer.js"></script>
+<script>
+const FIELDS=['root','scale','str','frt','spc','lbl','acc','clr'];
+const DEFAULTS={root:'0',scale:'major',str:'4',frt:'24',spc:'even',lbl:'note',acc:'auto',clr:'chord'};
+const STORE='bass-explorer-settings';
+const el=id=>document.getElementById(id);
+const T=BM.theory;
+
+// Populate root + scale menus from the theory engine.
+root.innerHTML=T.NAMES_SHARP.map((n,i)=>{const fl=T.NAMES_FLAT[i];const label=fl!==n?`${n} / ${fl}`:n;return `<option value="${i}">${label}</option>`}).join('');
+scale.innerHTML=T.SCALE_GROUPS.map(gr=>`<optgroup label="${gr.label}">${gr.keys.map(k=>`<option value="${k}">${T.SCALE_LABELS[k]}</option>`).join('')}</optgroup>`).join('');
+
+function collect(){const o={};FIELDS.forEach(f=>o[f]=el(f).value);return o;}
+function applyState(s){FIELDS.forEach(f=>{if(s[f]!=null&&s[f]!==''&&[...el(f).options].some(o=>o.value==s[f]))el(f).value=s[f];});}
+function loadState(){
+const q=new URLSearchParams(location.search);
+if([...q.keys()].some(k=>FIELDS.includes(k))){const o={};FIELDS.forEach(f=>{if(q.has(f))o[f]=q.get(f)});return o;}
+try{return JSON.parse(localStorage.getItem(STORE))||{}}catch(e){return {}}
+}
+function saveState(){const s=collect();try{localStorage.setItem(STORE,JSON.stringify(s))}catch(e){}history.replaceState(null,'','?'+new URLSearchParams(s).toString());}
+
+function cfgFromUI(){
+const rootPc=+root.value;
+const useFlats=acc.value==='auto'?null:acc.value==='flat';
+return {root:rootPc,scaleType:scale.value,strings:+str.value,frets:+frt.value,real:spc.value==='real',labels:lbl.value,scheme:clr.value,useFlats};
+}
+
+function go(){
+const cfg=cfgFromUI();
+const M=42,W=820,ss=cfg.strings>=6?24:cfg.strings===5?27:30;
+const ops=[];
+let y=20;
+y=BM.explorer.drawDiagram(ops,M,W,y,ss,cfg);
+y=BM.explorer.drawLegend(ops,M,W,y+6,cfg);
+const H=y+10;
+const p={W,H,ops};
+prev.innerHTML=BM.svg(p);
+prev.style.maxWidth=(W+40)+'px';
+dl.href='data:application/pdf;base64,'+btoa(BM.pdf(p,1));
+const name=(T.pcName(cfg.root,cfg.useFlats!=null?cfg.useFlats:T.prefersFlats(cfg.root))).replace('#','sharp').replace('b','flat');
+dl.download=`bass-${name}-${cfg.scaleType}-${cfg.strings}str.pdf`;
+saveState();
+}
+
+FIELDS.forEach(f=>el(f).addEventListener('input',go));
+share.addEventListener('click',async()=>{
+saveState();
+try{await navigator.clipboard.writeText(location.href);note.textContent='Link copied to clipboard.'}
+catch(e){note.textContent='Copy the URL from the address bar to share this diagram.'}
+});
+reset.addEventListener('click',()=>{try{localStorage.removeItem(STORE)}catch(e){}applyState(DEFAULTS);go();note.textContent='Reset to defaults.';});
+
+applyState(Object.assign({},DEFAULTS,loadState()));
+go();
+</script>
+</body>
+</html>

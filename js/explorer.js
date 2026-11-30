@@ -1,0 +1,80 @@
+// Explorer rendering: highlighted fretboard diagrams built on top of BM.fretboard + BM.theory.
+// A "diagram" is one labeled, highlighted neck; the gallery stacks several of these.
+(function () {
+  window.BM = window.BM || {};
+  const T = BM.theory;
+
+  const STRING_NAMES = { 4: ['G', 'D', 'A', 'E'], 5: ['G', 'D', 'A', 'E', 'B'], 6: ['C', 'G', 'D', 'A', 'E', 'B'] };
+  const TITLE_GAP = 20, FRET_LABEL = 18, DIAGRAM_GAP = 22;
+
+  function hsl2rgb(h, s, l) {
+    h = ((h % 360) + 360) % 360 / 360;
+    const q = l < .5 ? l * (1 + s) : l + s - l * s, p = 2 * l - q;
+    const hk = t => { t = (t + 1) % 1; if (t < 1 / 6) return p + (q - p) * 6 * t; if (t < 1 / 2) return q; if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6; return p; };
+    return [hk(h + 1 / 3), hk(h), hk(h - 1 / 3)];
+  }
+
+  // Color for a fret's info. scheme: 'chord' (emphasize R/3/5/7) or 'degree' (rainbow by position).
+  function colorFor(info, scheme, formulaLen) {
+    if (scheme === 'degree') { return info.interval === 0 ? [.85, .20, .20] : hsl2rgb((info.degree - 1) / formulaLen * 320, .60, .50); }
+    const iv = info.interval;
+    if (iv === 0) return [.85, .20, .20];              // root
+    if (iv === 3 || iv === 4) return [.20, .62, .36];  // 3rd
+    if (iv === 7) return [.20, .47, .80];              // 5th
+    if (iv === 10 || iv === 11) return [.90, .55, .15];// 7th
+    return [.46, .50, .58];                            // other tones
+  }
+
+  function labelText(info, mode) {
+    if (mode === 'note') return info.noteName;
+    if (mode === 'interval') return info.intervalName;
+    if (mode === 'degree') return String(info.degree);
+    return '';
+  }
+
+  function buildHighlights(cfg) {
+    const ns = cfg.strings, tuning = T.TUNINGS[ns], rootPc = cfg.root;
+    const useFlats = cfg.useFlats != null ? cfg.useFlats : T.prefersFlats(rootPc);
+    const formula = T.SCALES[cfg.scaleType] || T.SCALES.major;
+    const H = [];
+    for (let k = 0; k < ns; k++) {
+      const row = {};
+      for (let f = 0; f <= cfg.frets; f++) {
+        const info = T.fretInfo(tuning[k], f, rootPc, cfg.scaleType, useFlats);
+        if (info.inScale) row[f] = { color: colorFor(info, cfg.scheme, formula.length), label: labelText(info, cfg.labels), text: [1, 1, 1] };
+      }
+      H.push(row);
+    }
+    return H;
+  }
+
+  function diagramHeight(ss, ns) { return TITLE_GAP + (ns - 1) * ss + FRET_LABEL; }
+
+  // Draw one labeled, highlighted neck starting at y=top. Returns the bottom y.
+  function drawDiagram(ops, M, W, top, ss, cfg) {
+    const ns = cfg.strings, names = STRING_NAMES[ns] || STRING_NAMES[4];
+    ops.push({ t: 't', x: M, y: top + 12, s: `${T.pcName(cfg.root, cfg.useFlats != null ? cfg.useFlats : T.prefersFlats(cfg.root))} ${T.SCALE_LABELS[cfg.scaleType]}`, sz: 13, g: .15, mid: 0 });
+    const fy = top + TITLE_GAP;
+    BM.fretboard.draw({ ops, M, W, fy, ss, ns, names, frt: cfg.frets, real: cfg.real, big: true, highlights: buildHighlights(cfg) });
+    return fy + (ns - 1) * ss + FRET_LABEL;
+  }
+
+  // Legend row showing the colors present in the scale/arpeggio.
+  function drawLegend(ops, M, W, top, cfg) {
+    const formula = T.SCALES[cfg.scaleType] || T.SCALES.major;
+    const useFlats = cfg.useFlats != null ? cfg.useFlats : T.prefersFlats(cfg.root);
+    let x = M, cy = top + 8; const r = 5;
+    ops.push({ t: 't', x, y: cy + 3, s: 'Legend:', sz: 9, g: .3, mid: 0 }); x += 44;
+    for (const iv of formula) {
+      const info = { interval: iv, degree: formula.indexOf(iv) + 1, intervalName: T.INTERVAL_NAMES[iv], noteName: T.pcName(cfg.root + iv, useFlats), isRoot: iv === 0, inScale: true };
+      ops.push({ t: 'c', x, y: cy, r, g: colorFor(info, cfg.scheme, formula.length) });
+      const lbl = `${info.intervalName} ${info.noteName}`;
+      ops.push({ t: 't', x: x + r + 3, y: cy + 3, s: lbl, sz: 9, g: .2, mid: 0 });
+      x += r + 6 + lbl.length * 5.2 + 8;
+      if (x > W - 60) { x = M + 44; cy += 16; }
+    }
+    return cy + 20;
+  }
+
+  BM.explorer = { STRING_NAMES, TITLE_GAP, FRET_LABEL, DIAGRAM_GAP, colorFor, labelText, buildHighlights, diagramHeight, drawDiagram, drawLegend };
+})();
