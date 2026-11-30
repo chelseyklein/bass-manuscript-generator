@@ -26,7 +26,7 @@
 <button id="reset" class="btn" type="button">Reset</button>
 </div>
 <div class="bar">
-<label>Edit <select id="mode" aria-label="Edit mode"><option value="off">Off</option><option value="text">Add text</option></select></label>
+<label>Edit <select id="mode" aria-label="Edit mode"><option value="off">Off</option><option value="note">Add notes</option><option value="text">Add text</option><option value="erase">Erase</option></select></label>
 <label>Highlight key <select id="hl" aria-label="Highlight key/scale on fretboard"></select></label>
 <label>Key <select id="hlroot" aria-label="Highlight root note"></select></label>
 <label>PDF <select id="pdfmode" aria-label="PDF content"><option value="filled">With my notes</option><option value="blank">Blank staves</option></select></label>
@@ -108,7 +108,8 @@ BM.doc.save(DOCSTORE,doc);
 function updateHint(){
 const active=mode.value!=='off';
 prev.style.cursor=active?'crosshair':'default';
-hint.textContent=mode.value==='text'?'Click the sheet to add a text note. Click an existing note to edit it (clear the text to delete).':'';
+const hints={note:'Click on/near the bass-clef staff to place a note at that pitch (snaps to lines/spaces). Click a note to remove it. Turn on Highlight key to color notes by scale degree.',text:'Click the sheet to add a text note. Click an existing note to edit it (clear the text to delete).',erase:'Click any placed note or text to delete it.'};
+hint.textContent=hints[mode.value]||'';
 }
 function textInputAt(clientX,clientY,sx,sy,existing){
 const inp=document.createElement('input');
@@ -133,6 +134,13 @@ const sx=(e.clientX-r.left)*DIM.W/r.width,sy=(e.clientY-r.top)*DIM.H/r.height;
 if(mode.value==='text'){
   const hit=BM.doc.hitAnnotation(doc,GEO,sx,sy);
   textInputAt(e.clientX,e.clientY,sx,sy,hit>=0?doc.annotations[hit]:null);
+}else if(mode.value==='note'){
+  const hn=BM.doc.hitNote(doc,GEO,sx,sy);
+  if(hn>=0){doc.notes.splice(hn,1);go();return;}
+  const n=BM.doc.placeNote(GEO,sx,sy,16);if(n){doc.notes.push(n);go();note.textContent='Placed '+BM.doc.staffPitchName(n.step)+'.';}
+}else if(mode.value==='erase'){
+  const hn=BM.doc.hitNote(doc,GEO,sx,sy);if(hn>=0){doc.notes.splice(hn,1);go();return;}
+  const ha=BM.doc.hitAnnotation(doc,GEO,sx,sy);if(ha>=0){doc.annotations.splice(ha,1);go();}
 }
 });
 mode.addEventListener('input',updateHint);
