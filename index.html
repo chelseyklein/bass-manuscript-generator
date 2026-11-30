@@ -26,7 +26,7 @@
 <button id="reset" class="btn" type="button">Reset</button>
 </div>
 <div class="bar">
-<label>Edit <select id="mode" aria-label="Edit mode"><option value="off">Off</option><option value="note">Add notes</option><option value="text">Add text</option><option value="erase">Erase</option></select></label>
+<label>Edit <select id="mode" aria-label="Edit mode"><option value="off">Off</option><option value="note">Add notes</option><option value="rest">Add rests</option><option value="text">Add text</option><option value="erase">Erase</option></select></label>
 <label>Highlight key <select id="hl" aria-label="Highlight key/scale on fretboard"></select></label>
 <label>Key <select id="hlroot" aria-label="Highlight root note"></select></label>
 <label>PDF <select id="pdfmode" aria-label="PDF content"><option value="filled">With my notes</option><option value="blank">Blank staves</option></select></label>
@@ -119,7 +119,7 @@ BM.doc.save(DOCSTORE,doc);
 function updateHint(){
 const active=mode.value!=='off';
 prev.style.cursor=active?'crosshair':'default';
-const hints={note:'Pick a Duration, then click a pitch to add the next note — it flows into measures across the staff. Click a note to delete it; Undo removes the last. Highlight key colors notes by scale degree.',text:'Click the sheet to add a text note. Click an existing note to edit it (clear the text to delete).',erase:'Click any placed note or text to delete it.'};
+const hints={note:'Pick a Duration, then click a pitch to add the next note — it flows into measures across the staff. Click a note to delete it; Undo removes the last. Highlight key colors notes by scale degree.',rest:'Click anywhere on the sheet to add a rest of the chosen Duration into the timeline. Click a rest to delete it.',text:'Click the sheet to add a text note. Click an existing note to edit it (clear the text to delete).',erase:'Click any placed note, rest, or text to delete it.'};
 hint.textContent=hints[mode.value]||'';
 }
 function textInputAt(clientX,clientY,sx,sy,existing){
@@ -151,6 +151,11 @@ if(mode.value==='text'){
   const step=BM.doc.pitchAt(GEO,sx,sy);if(step==null)return;
   doc.events.push({kind:'note',step,dur:dur.value,dots:+dot.value,tuplet:0});
   go();note.textContent='Added '+(+dot.value?'dotted ':'')+dur.value+' '+BM.doc.staffPitchName(step)+'.';
+}else if(mode.value==='rest'){
+  const hn=BM.notation.hitEvent(NOTEPOS,sx,sy);
+  if(hn>=0){doc.events.splice(hn,1);go();return;}
+  doc.events.push({kind:'rest',dur:dur.value,dots:+dot.value,tuplet:0});
+  go();note.textContent='Added '+(+dot.value?'dotted ':'')+dur.value+' rest.';
 }else if(mode.value==='erase'){
   const hn=BM.notation.hitEvent(NOTEPOS,sx,sy);if(hn>=0){doc.events.splice(hn,1);go();return;}
   const ha=BM.doc.hitAnnotation(doc,GEO,sx,sy);if(ha>=0){doc.annotations.splice(ha,1);go();}

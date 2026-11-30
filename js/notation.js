@@ -42,6 +42,21 @@
       ops.push({ t: 'p', w: 1.4, d: [['M', sx, oy], ['C', sx + s * 0.3, oy + dir * s * 0.45, sx + s * 1.05, oy + dir * s * 0.5, sx + s * 0.72, oy + dir * s * 1.35]] });
     }
   }
+  // Approximated rest glyphs (no music font) centered on the staff.
+  function drawRest(ops, positions, sys, x, ev, index) {
+    const s = sys.s, mid = sys.staffY + 2 * s;
+    if (ev.dur === 'whole') ops.push({ t: 'l', a: x - s * 0.55, b: sys.staffY + s + s * 0.2, c: x + s * 0.55, d: sys.staffY + s + s * 0.2, w: s * 0.42, g: 0 });
+    else if (ev.dur === 'half') ops.push({ t: 'l', a: x - s * 0.55, b: sys.staffY + 2 * s - s * 0.2, c: x + s * 0.55, d: sys.staffY + 2 * s - s * 0.2, w: s * 0.42, g: 0 });
+    else if (ev.dur === 'quarter') ops.push({ t: 'p', w: 1.4, d: [['M', x - 0.15 * s, mid - 1.4 * s], ['C', x + 0.5 * s, mid - 0.7 * s, x - 0.55 * s, mid - 0.35 * s, x + 0.3 * s, mid + 0.05 * s], ['C', x - 0.65 * s, mid + 0.45 * s, x + 0.25 * s, mid + 0.95 * s, x + 0.45 * s, mid + 1.45 * s]] });
+    else { // eighth / sixteenth: diagonal stroke with one/two blobs
+      const n = ev.dur === 'sixteenth' ? 2 : 1;
+      ops.push({ t: 'l', a: x + 0.25 * s, b: mid - 0.8 * s, c: x - 0.4 * s, d: mid + (n === 2 ? 1.3 : 0.9) * s, w: 1.3, g: 0 });
+      for (let k = 0; k < n; k++) ops.push({ t: 'c', x: x + 0.05 * s - k * 0.28 * s, y: mid - 0.55 * s + k * 0.62 * s, r: s * 0.26, g: 0 });
+    }
+    if (ev.dots) ops.push({ t: 'c', x: x + s * 0.7, y: mid - s * 0.5, r: s * 0.3, g: 0 });
+    positions.push({ x, y: mid, r: s * 0.9, index });
+  }
+
   function drawNote(ops, positions, sys, x, ev, index, color, beamed) {
     const s = sys.s, half = s / 2, r = s * 0.55, y = sys.staffY + ev.step * half;
     const col = color ? color(ev.step) : 0;
@@ -90,7 +105,7 @@
       const left = g.left + slot * g.slotW + lead, span = g.slotW - lead - tail;
       for (const { ev, timeOffset } of m.events) {
         const x = left + (timeOffset / cap) * span;
-        if (ev.kind === 'rest') { if (BM.notation._drawRest) BM.notation._drawRest(ops, positions, sys, x, ev, ev._i); }
+        if (ev.kind === 'rest') drawRest(ops, positions, sys, x, ev, ev._i);
         else drawNote(ops, positions, sys, x, ev, ev._i, opts.color, ev._beamed);
       }
     });
@@ -102,5 +117,5 @@
     return -1;
   }
 
-  BM.notation = { DURATIONS, FLAGS, isOpen, hasStem, eventDuration, capacity, groupIntoMeasures, layout, hitEvent, drawNote, drawGrid };
+  BM.notation = { DURATIONS, FLAGS, isOpen, hasStem, eventDuration, capacity, groupIntoMeasures, layout, hitEvent, drawNote, drawRest, drawGrid };
 })();

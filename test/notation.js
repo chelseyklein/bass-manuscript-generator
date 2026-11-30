@@ -41,6 +41,16 @@ const L4 = N.layout([note(6, 'eighth')], p.systems, { num: 4, den: 4 }, 2, { col
 ok('lone eighth: 1 flag', L4.ops.filter(o => o.t === 'p').length === 1);
 ok('whole: no stem, no flag', N.layout([note(2, 'whole')], p.systems, { num: 4, den: 4 }, 2, { color }).ops.every(o => !(o.t === 'l' && o.w === 1.2) && o.t !== 'p'));
 
+// Rests
+const rest = (dur, dots) => ({ kind: 'rest', dur, dots: dots || 0, tuplet: 0 });
+ok('rest counts toward measure time', N.groupIntoMeasures([rest('quarter'), note(4, 'quarter'), note(4, 'quarter'), note(4, 'quarter')], { num: 4, den: 4 }).length === 1);
+ok('quarter rest = path glyph', N.layout([rest('quarter')], p.systems, { num: 4, den: 4 }, 2, { color }).ops.some(o => o.t === 'p'));
+ok('whole rest = thick bar', N.layout([rest('whole')], p.systems, { num: 4, den: 4 }, 2, { color }).ops.some(o => o.t === 'l' && o.w > 2));
+ok('eighth rest = stroke + 1 blob', N.layout([rest('eighth')], p.systems, { num: 4, den: 4 }, 2, { color }).ops.filter(o => o.t === 'c').length === 1);
+ok('sixteenth rest = stroke + 2 blobs', N.layout([rest('sixteenth')], p.systems, { num: 4, den: 4 }, 2, { color }).ops.filter(o => o.t === 'c').length === 2);
+const Lr = N.layout([rest('quarter')], p.systems, { num: 4, den: 4 }, 2, { color });
+ok('hitEvent finds a rest', N.hitEvent(Lr.positions, Lr.positions[0].x, Lr.positions[0].y) === 0);
+
 // Hit-testing round-trip
 const L5 = N.layout([note(4, 'quarter'), note(2, 'quarter')], p.systems, { num: 4, den: 4 }, 2, { color });
 const pos = L5.positions[1];
