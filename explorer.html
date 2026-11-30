@@ -15,6 +15,7 @@
 <label>Strings <select id="str" aria-label="Number of strings"><option value="4">4-string</option><option value="5">5-string</option><option value="6">6-string</option></select></label>
 <label>Frets <select id="frt" aria-label="Number of frets"><option value="12">12</option><option value="15">15</option><option value="17">17</option><option value="22">22</option><option value="24" selected>24</option></select></label>
 <label>Spacing <select id="spc" aria-label="Fret spacing"><option value="even" selected>Even</option><option value="real">Realistic</option></select></label>
+<label>Size <select id="sz" aria-label="Diagram size"><option value="s">Small</option><option value="m">Medium</option><option value="l" selected>Large</option><option value="xl">Extra large</option></select></label>
 <label>Labels <select id="lbl" aria-label="Marker labels"><option value="note" selected>Note names</option><option value="degree">Scale degree</option><option value="interval">Interval</option><option value="none">None</option></select></label>
 <label>Spelling <select id="acc" aria-label="Accidental spelling"><option value="auto" selected>Auto</option><option value="sharp">Sharps</option><option value="flat">Flats</option></select></label>
 <label>Colors <select id="clr" aria-label="Color scheme"><option value="chord" selected>Chord tones (R/3/5/7)</option><option value="degree">Rainbow by degree</option></select></label>
@@ -27,14 +28,14 @@
 </div>
 <div id="chips" class="chips"></div>
 <p id="note" class="note" role="status" aria-live="polite"></p>
-<div id="prev"></div>
+<div id="prev" class="pages"></div>
 <script src="js/theory.js"></script>
 <script src="js/render.js"></script>
 <script src="js/fretboard.js"></script>
 <script src="js/explorer.js"></script>
 <script>
-const FIELDS=['root','scale','str','frt','spc','lbl','acc','clr'];
-const DEFAULTS={root:'0',scale:'major',str:'4',frt:'24',spc:'even',lbl:'note',acc:'auto',clr:'chord'};
+const FIELDS=['root','scale','str','frt','spc','sz','lbl','acc','clr'];
+const DEFAULTS={root:'0',scale:'major',str:'4',frt:'24',spc:'even',sz:'l',lbl:'note',acc:'auto',clr:'chord'};
 const STORE='bass-explorer-settings';
 const el=id=>document.getElementById(id);
 const T=BM.theory;
@@ -70,13 +71,17 @@ chips.querySelectorAll('.chip button').forEach(b=>b.addEventListener('click',()=
 const cg=el('clearg');if(cg)cg.addEventListener('click',()=>{gallery=[];go();});
 }
 
+const SIZES={s:{f:0.8,W:680},m:{f:1.0,W:860},l:{f:1.25,W:1060},xl:{f:1.5,W:1240}};
 function buildPages(){
-const shared=sharedCfg(),ss=ssFor(shared.strings),M=42;
+const shared=sharedCfg(),M=42;
 if(!gallery.length){
-  const W=820,ops=[];let y=BM.explorer.drawDiagram(ops,M,W,20,ss,currentCfg());y=BM.explorer.drawLegend(ops,M,W,y+6,currentCfg());
+  const cfg=currentCfg(),ns=cfg.strings,SZ=SIZES[sz.value]||SIZES.l;
+  const ss=Math.round((ns>=6?26:ns===5?29:33)*SZ.f),W=SZ.W;
+  cfg.markerR=Math.min(ss*0.42,13);
+  const ops=[];let y=BM.explorer.drawDiagram(ops,M,W,20,ss,cfg);y=BM.explorer.drawLegend(ops,M,W,y+6,cfg);
   return [{W,H:y+10,ops}];
 }
-const pageW=792,pageH=612,pages=[];let ops=[],y=24;
+const ss=ssFor(shared.strings),pageW=792,pageH=612,pages=[];let ops=[],y=24;
 const dh=BM.explorer.diagramHeight(ss,shared.strings)+BM.explorer.DIAGRAM_GAP;
 const flush=()=>{if(ops.length){BM.explorer.drawSchemeLegend(ops,M,pageW,pageH-22,shared.scheme);pages.push({W:pageW,H:pageH,ops});ops=[];y=24;}};
 for(const d of gallery){

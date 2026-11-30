@@ -10,7 +10,8 @@ label select,label input{font-size:14px;padding:4px 6px;color:#222}
 .btn{padding:6px 14px;border:1px solid #888;border-radius:6px;color:#222;text-decoration:none;background:#fff;cursor:pointer;font-size:14px}
 .btn:hover{background:#eee}
 #note,.note{font-size:13px;color:#a05a00;min-height:18px;margin:4px 0 12px}
-#prev,.prev{background:#fff;max-width:620px;margin:0 auto;box-shadow:0 0 0 1px #ddd}
+.sheet{background:#fff;margin:0 auto;box-shadow:0 0 0 1px #ddd}
+.pages{margin:0 auto}
 .chips{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 10px;font-size:13px}
 .chips-label{color:#555}
 .chip{display:inline-flex;align-items:center;gap:6px;background:#fff;border:1px solid #bbb;border-radius:14px;padding:3px 6px 3px 10px}
@@ -20,4 +21,4 @@ label select,label input{font-size:14px;padding:4px 6px;color:#222}
 .hint{font-size:12px;color:#555;min-height:14px;margin:0 0 10px}
 .annot-input{position:fixed;z-index:20;font-size:13px;padding:2px 5px;border:1px solid #36c;border-radius:3px;background:#fff;transform:translateY(-50%)}
 .page{background:#fff;box-shadow:0 0 0 1px #ddd;margin:0 auto 16px}
-@media(max-width:640px){body{margin:12px}#prev,.prev{max-width:100%!important}}
+@media(max-width:640px){body{margin:12px}.sheet,.page{max-width:100%!important}}

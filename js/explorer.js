@@ -55,7 +55,7 @@
     const ns = cfg.strings, names = STRING_NAMES[ns] || STRING_NAMES[4];
     ops.push({ t: 't', x: M, y: top + 12, s: `${T.pcName(cfg.root, cfg.useFlats != null ? cfg.useFlats : T.prefersFlats(cfg.root))} ${T.SCALE_LABELS[cfg.scaleType]}`, sz: 13, g: .15, mid: 0 });
     const fy = top + TITLE_GAP;
-    BM.fretboard.draw({ ops, M, W, fy, ss, ns, names, frt: cfg.frets, real: cfg.real, big: true, highlights: buildHighlights(cfg) });
+    BM.fretboard.draw({ ops, M, W, fy, ss, ns, names, frt: cfg.frets, real: cfg.real, big: true, highlights: buildHighlights(cfg), markerR: cfg.markerR });
     return fy + (ns - 1) * ss + FRET_LABEL;
   }
 

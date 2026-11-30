@@ -35,7 +35,7 @@
     const C = (x, y, r, g) => ops.push({ t: 'c', x, y, r, g: g || 0 });
     const T = (x, y, s, sz, g, mid) => ops.push({ t: 't', x, y, s, sz, g: g || 0, mid });
     const ss = cfg.ss, fy = cfg.fy, ns = cfg.ns, big = cfg.big, pos = geom.pos, nx = geom.nx;
-    const mr = big ? Math.min(ss * .42, 7.5) : ss * .42;
+    const mr = cfg.markerR != null ? cfg.markerR : (big ? Math.min(ss * .42, 7.5) : ss * .42);
     const H = cfg.highlights;
     for (let k = 0; k < ns; k++) {
       const row = H[k]; if (!row) continue;
