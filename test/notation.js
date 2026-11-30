@@ -51,6 +51,25 @@ ok('sixteenth rest = stroke + 2 blobs', N.layout([rest('sixteenth')], p.systems,
 const Lr = N.layout([rest('quarter')], p.systems, { num: 4, den: 4 }, 2, { color });
 ok('hitEvent finds a rest', N.hitEvent(Lr.positions, Lr.positions[0].x, Lr.positions[0].y) === 0);
 
+// Beaming
+const place = (evs, ts) => N.groupIntoMeasures(evs, ts)[0].events.map(({ ev, timeOffset }) => ({ ev, timeOffset, x: timeOffset * 100 }));
+// four eighths in 4/4 -> two beam groups of 2 (one per quarter beat)
+let gs = N.beamGroups(place([note(4, 'eighth'), note(4, 'eighth'), note(4, 'eighth'), note(4, 'eighth')], { num: 4, den: 4 }), { num: 4, den: 4 });
+ok('4/4 four eighths -> two beam groups', gs.filter(g => g.type === 'beam').length === 2 && gs.every(g => g.type !== 'beam' || g.items.length === 2));
+// 6/8 six eighths -> two groups of 3 (compound beaming)
+gs = N.beamGroups(place(Array.from({ length: 6 }, () => note(4, 'eighth')), { num: 6, den: 8 }), { num: 6, den: 8 });
+ok('6/8 six eighths -> two groups of 3', gs.filter(g => g.type === 'beam').length === 2 && gs.every(g => g.type !== 'beam' || g.items.length === 3));
+// a rest breaks the beam
+gs = N.beamGroups(place([note(4, 'eighth'), rest('eighth'), note(4, 'eighth')], { num: 4, den: 4 }), { num: 4, den: 4 });
+ok('rest breaks beaming (no beam groups)', gs.every(g => g.type === 'single'));
+// beamed run suppresses flags, draws a beam line
+const Lb = N.layout([note(4, 'eighth'), note(4, 'eighth')], p.systems, { num: 4, den: 4 }, 2, { color });
+ok('beamed eighths: no flags', Lb.ops.filter(o => o.t === 'p').length === 0);
+ok('beamed eighths: a thick beam line', Lb.ops.some(o => o.t === 'l' && o.w > 2));
+// two beamed sixteenths -> primary + secondary beam
+const Ls = N.layout([note(4, 'sixteenth'), note(4, 'sixteenth')], p.systems, { num: 4, den: 4 }, 2, { color });
+ok('beamed sixteenths: 2 beam lines', Ls.ops.filter(o => o.t === 'l' && o.w > 2).length === 2);
+
 // Hit-testing round-trip
 const L5 = N.layout([note(4, 'quarter'), note(2, 'quarter')], p.systems, { num: 4, den: 4 }, 2, { color });
 const pos = L5.positions[1];

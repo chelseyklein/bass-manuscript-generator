@@ -90,6 +90,52 @@
     }
   }
 
+  // Beat unit used for beam grouping: compound meters (6/8, 9/8, 12/8) beam in threes.
+  function beamUnit(ts) { return (ts.den === 8 && ts.num % 3 === 0) ? 3 / ts.den : 1 / ts.den; }
+  const beamable = ev => ev.kind === 'note' && (ev.dur === 'eighth' || ev.dur === 'sixteenth');
+
+  // Partition a measure's placed items into singles and beam groups (runs of >=2 beamable
+  // notes within one beat window). placed = [{ev, x, timeOffset}].
+  function beamGroups(placed, ts) {
+    const bu = beamUnit(ts), out = []; let run = [];
+    const flush = () => { if (run.length >= 2) out.push({ type: 'beam', items: run }); else if (run.length === 1) out.push({ type: 'single', item: run[0] }); run = []; };
+    for (const it of placed) {
+      if (!beamable(it.ev)) { flush(); out.push({ type: 'single', item: it }); continue; }
+      if (run.length && Math.floor(it.timeOffset / bu + 1e-9) !== Math.floor(run[0].timeOffset / bu + 1e-9)) flush();
+      run.push(it);
+    }
+    flush();
+    return out;
+  }
+
+  function drawBeamGroup(ops, positions, sys, items, color) {
+    const s = sys.s, half = s / 2, r = s * 0.55, stemLen = 3.3 * s;
+    const ys = items.map(it => sys.staffY + it.ev.step * half);
+    const stemUp = items.reduce((a, it) => a + it.ev.step, 0) / items.length > 4;
+    const beamY = stemUp ? Math.min.apply(null, ys) - stemLen : Math.max.apply(null, ys) + stemLen;
+    const stemX = [];
+    items.forEach((it, i) => {
+      const x = it.x, y = ys[i], col = color ? color(it.ev.step) : 0, sx = x + (stemUp ? r * 0.9 : -r * 0.9);
+      ledgerOps(ops, sys, x, it.ev.step, r);
+      ops.push({ t: 'c', x, y, r, g: col });
+      ops.push({ t: 'l', a: sx, b: y, c: sx, d: beamY, w: 1.2, g: 0 });
+      if (it.ev.dots) ops.push({ t: 'c', x: x + r + 4, y: it.ev.step % 2 === 0 ? y - half : y, r: r * 0.34, g: 0 });
+      positions.push({ x, y, r, index: it.ev._i });
+      stemX.push(sx);
+    });
+    const bw = s * 0.45, off = (stemUp ? 1 : -1) * s * 0.55;
+    ops.push({ t: 'l', a: stemX[0], b: beamY, c: stemX[stemX.length - 1], d: beamY, w: bw, g: 0 });   // primary beam
+    let i = 0;                                                                                          // secondary (16th) beams
+    while (i < items.length) {
+      if (items[i].ev.dur === 'sixteenth') {
+        let j = i; while (j + 1 < items.length && items[j + 1].ev.dur === 'sixteenth') j++;
+        if (j > i) ops.push({ t: 'l', a: stemX[i], b: beamY + off, c: stemX[j], d: beamY + off, w: bw, g: 0 });
+        else { const dir = i < items.length - 1 ? 1 : -1; ops.push({ t: 'l', a: stemX[i], b: beamY + off, c: stemX[i] + dir * s * 0.7, d: beamY + off, w: bw, g: 0 }); }
+        i = j + 1;
+      } else i++;
+    }
+  }
+
   // Lay out events over the systems. opts: {color, showGrid}. Returns {ops, positions}.
   function layout(events, systems, ts, mps, opts) {
     opts = opts || {};
@@ -103,10 +149,12 @@
       const sys = systems[si], slot = mi % mps, g = systemGrid(sys, si, mps);
       const lead = sys.s * 0.7, tail = sys.s * 0.5;
       const left = g.left + slot * g.slotW + lead, span = g.slotW - lead - tail;
-      for (const { ev, timeOffset } of m.events) {
-        const x = left + (timeOffset / cap) * span;
-        if (ev.kind === 'rest') drawRest(ops, positions, sys, x, ev, ev._i);
-        else drawNote(ops, positions, sys, x, ev, ev._i, opts.color, ev._beamed);
+      const placed = m.events.map(({ ev, timeOffset }) => ({ ev, timeOffset, x: left + (timeOffset / cap) * span }));
+      for (const grp of beamGroups(placed, ts)) {
+        if (grp.type === 'beam') { drawBeamGroup(ops, positions, sys, grp.items, opts.color); continue; }
+        const it = grp.item;
+        if (it.ev.kind === 'rest') drawRest(ops, positions, sys, it.x, it.ev, it.ev._i);
+        else drawNote(ops, positions, sys, it.x, it.ev, it.ev._i, opts.color);
       }
     });
     return { ops, positions };
@@ -117,5 +165,5 @@
     return -1;
   }
 
-  BM.notation = { DURATIONS, FLAGS, isOpen, hasStem, eventDuration, capacity, groupIntoMeasures, layout, hitEvent, drawNote, drawRest, drawGrid };
+  BM.notation = { DURATIONS, FLAGS, isOpen, hasStem, eventDuration, capacity, groupIntoMeasures, beamUnit, beamGroups, layout, hitEvent, drawNote, drawRest, drawGrid };
 })();
