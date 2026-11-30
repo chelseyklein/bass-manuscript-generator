@@ -4,12 +4,17 @@
 (function () {
   window.BM = window.BM || {};
 
-  function create() { return { annotations: [], notes: [], highlight: { on: false, root: 0, scaleType: 'major' } }; }
+  function create() { return { annotations: [], events: [], highlight: { on: false, root: 0, scaleType: 'major' } }; }
   function sanitize(d) {
     d = d || {};
+    let events = Array.isArray(d.events) ? d.events : [];
+    // Migrate legacy free-placement notes [{sys, step, fx}] to quarter-note events (ordered).
+    if (!events.length && Array.isArray(d.notes) && d.notes.length) {
+      events = d.notes.slice().sort((a, b) => (a.sys - b.sys) || (a.fx - b.fx)).map(n => ({ kind: 'note', step: n.step, dur: 'quarter', dots: 0, tuplet: 0 }));
+    }
     return {
       annotations: Array.isArray(d.annotations) ? d.annotations : [],
-      notes: Array.isArray(d.notes) ? d.notes : [],
+      events,
       highlight: Object.assign({ on: false, root: 0, scaleType: 'major' }, d.highlight || {})
     };
   }
@@ -59,34 +64,22 @@
     }
     return PC_COLORS[((pc % 12) + 12) % 12];
   }
-  function notePos(sys, n) { const half = sys.s / 2; return { x: sys.x0 + n.fx * (sys.x1 - sys.x0), y: sys.staffY + n.step * half, r: sys.s * 0.52, half }; }
-  function noteOps(doc, systems, o) {
-    const ops = [], highlight = o && o.highlight;
-    for (const n of doc.notes) {
-      const sys = systems[n.sys]; if (!sys) continue;
-      const p = notePos(sys, n), lw = p.r * 2.1;
-      if (n.step < 0) for (let st = -2; st >= n.step; st -= 2) ops.push({ t: 'l', a: p.x - lw, b: sys.staffY + st * p.half, c: p.x + lw, d: sys.staffY + st * p.half, w: .8, g: 0 });
-      else if (n.step > 8) for (let st = 10; st <= n.step; st += 2) ops.push({ t: 'l', a: p.x - lw, b: sys.staffY + st * p.half, c: p.x + lw, d: sys.staffY + st * p.half, w: .8, g: 0 });
-      ops.push({ t: 'c', x: p.x, y: p.y, r: p.r, g: noteColor(BM.theory.staffStepToPitch(n.step).pc, highlight) });
-    }
-    return ops;
+  // Lay out the timed-notation events via the notation engine (color-coded like free notes were).
+  function eventsLayout(doc, systems, o) {
+    const ts = (o && o.timeSig) || { num: 4, den: 4 }, mps = (o && o.mps) || 2, highlight = o && o.highlight;
+    return BM.notation.layout(doc.events || [], systems, ts, mps, {
+      color: step => noteColor(BM.theory.staffStepToPitch(step).pc, highlight),
+      showGrid: o && o.showGrid
+    });
   }
-  function hitNote(doc, systems, sx, sy) {
-    for (let i = doc.notes.length - 1; i >= 0; i--) {
-      const n = doc.notes[i], sys = systems[n.sys]; if (!sys) continue;
-      const p = notePos(sys, n), r = p.r * 1.3;
-      if ((sx - p.x) ** 2 + (sy - p.y) ** 2 <= r * r) return i;
-    }
-    return -1;
-  }
-  // Snap a raw click to a note {sys, step, fx}. sub = horizontal subdivisions.
-  function placeNote(systems, sx, sy, sub) {
+  function noteOps(doc, systems, o) { return eventsLayout(doc, systems, o).ops; }
+  // Snap a raw click to a pitch step (for appending a note). sy -> nearest staff step.
+  function pitchAt(systems, sx, sy) {
     const si = sysAt(systems, sy); if (si < 0) return null;
     const sys = systems[si], half = sys.s / 2;
     let step = Math.round((sy - sys.staffY) / half); step = Math.max(-8, Math.min(16, step));
-    let fx = (sx - sys.x0) / (sys.x1 - sys.x0); fx = Math.max(0, Math.min(1, Math.round(fx * (sub || 16)) / (sub || 16)));
-    return { sys: si, step, fx };
+    return step;
   }
 
-  BM.doc = { create, sanitize, load, save, toJSON, fromJSON, sysAt, toRel, annPos, annotationOps, hitAnnotation, noteColor, notePos, noteOps, hitNote, placeNote, staffPitchName: s => BM.theory.staffStepToPitch(s).name };
+  BM.doc = { create, sanitize, load, save, toJSON, fromJSON, sysAt, toRel, annPos, annotationOps, hitAnnotation, noteColor, eventsLayout, noteOps, pitchAt, staffPitchName: s => BM.theory.staffStepToPitch(s).name };
 })();
