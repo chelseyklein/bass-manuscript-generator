@@ -3,13 +3,15 @@
 (function () {
   window.BM = window.BM || {};
 
+  const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
   function svg(p) {
     let h = `<svg viewBox="0 0 ${p.W} ${p.H}" width="100%" xmlns="http://www.w3.org/2000/svg">`;
     const col = g => { const a = Array.isArray(g) ? g : [g, g, g]; return `rgb(${a.map(v => Math.round(v * 255)).join(',')})`; };
     for (const o of p.ops) {
       if (o.t == 'l') h += `<line x1="${o.a}" y1="${o.b}" x2="${o.c}" y2="${o.d}" stroke="${col(o.g)}" stroke-width="${o.w}"/>`;
       else if (o.t == 'c') h += `<circle cx="${o.x}" cy="${o.y}" r="${o.r}" fill="${col(o.g)}"/>`;
-      else if (o.t == 't') h += `<text x="${o.x}" y="${o.y}" font-size="${o.sz}" font-family="Helvetica,Arial,sans-serif" fill="${col(o.g)}" ${o.mid ? 'text-anchor="middle"' : ''}>${o.s}</text>`;
+      else if (o.t == 't') h += `<text x="${o.x}" y="${o.y}" font-size="${o.sz}" font-family="Helvetica,Arial,sans-serif" fill="${col(o.g)}" ${o.mid ? 'text-anchor="middle"' : ''}>${esc(o.s)}</text>`;
       else h += `<path d="${o.d.map(q => q[0] + q.slice(1).join(' ')).join(' ')}" fill="none" stroke="#000" stroke-width="${o.w}" stroke-linecap="round"/>`;
     }
     return h + '</svg>';
@@ -26,7 +28,7 @@
         const r = o.r, k = .5523 * r, x = o.x, y = p.H - o.y;
         c += `q ${FC(o.g)} ${f(x + r)} ${f(y)} m ${f(x + r)} ${f(y + k)} ${f(x + k)} ${f(y + r)} ${f(x)} ${f(y + r)} c ${f(x - k)} ${f(y + r)} ${f(x - r)} ${f(y + k)} ${f(x - r)} ${f(y)} c ${f(x - r)} ${f(y - k)} ${f(x - k)} ${f(y - r)} ${f(x)} ${f(y - r)} c ${f(x + k)} ${f(y - r)} ${f(x + r)} ${f(y - k)} ${f(x + r)} ${f(y)} c f Q\n`;
       }
-      else if (o.t == 't') { const x = o.mid ? o.x - o.s.length * o.sz * .3 : o.x; c += `BT /F1 ${o.sz} Tf ${FC(o.g)} ${f(x)} ${Y(o.y)} Td (${o.s}) Tj ET\n`; }
+      else if (o.t == 't') { const x = o.mid ? o.x - o.s.length * o.sz * .3 : o.x, str = String(o.s).replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)'); c += `BT /F1 ${o.sz} Tf ${FC(o.g)} ${f(x)} ${Y(o.y)} Td (${str}) Tj ET\n`; }
       else {
         c += `q 1 J 1 j ${o.w} w 0 G `;
         for (const q of o.d) { if (q[0] == 'M') c += `${f(q[1])} ${Y(q[2])} m `; else c += `${f(q[1])} ${Y(q[2])} ${f(q[3])} ${Y(q[4])} ${f(q[5])} ${Y(q[6])} c `; }

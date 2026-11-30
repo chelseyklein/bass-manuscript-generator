@@ -12,7 +12,9 @@
     const L = (a, b, c, d, w, g) => ops.push({ t: 'l', a, b, c, d, w, g: g || 0 });
     const C = (x, y, r, g) => ops.push({ t: 'c', x, y, r, g: g || 0 });
     const ns = o.str, names = { 4: ['G', 'D', 'A', 'E'], 5: ['G', 'D', 'A', 'E', 'B'], 6: ['C', 'G', 'D', 'A', 'E', 'B'] }[ns] || ['G', 'D', 'A', 'E'];
-    const drawFB = (fy, ss, big) => BM.fretboard.draw({ ops, M, W, fy, ss, ns, names, frt: o.frt, real: o.real, big });
+    const hl = o.highlight && o.highlight.on ? o.highlight : null;
+    const highlights = hl && window.BM.explorer ? BM.explorer.buildHighlights({ strings: ns, frets: o.frt, root: hl.root, scaleType: hl.scaleType, labels: 'none', scheme: hl.scheme || 'chord', useFlats: null }) : null;
+    const drawFB = (fy, ss, big) => BM.fretboard.draw({ ops, M, W, fy, ss, ns, names, frt: o.frt, real: o.real, big, highlights });
     const topNotes = o.notes && o.npos == 'top';
     let top = 30; const bot = H - 30;
     if (o.fb == 'top') { top = 90; const ss = ns >= 6 ? 9 : ns == 5 ? 10 : 12; drawFB(top, ss, 1); top += (ns - 1) * ss + (topNotes ? 30 : 56); }

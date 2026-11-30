@@ -25,18 +25,37 @@
 <button id="share" class="btn" type="button">Copy link</button>
 <button id="reset" class="btn" type="button">Reset</button>
 </div>
+<div class="bar">
+<label>Edit <select id="mode" aria-label="Edit mode"><option value="off">Off</option><option value="text">Add text</option></select></label>
+<label>Highlight key <select id="hl" aria-label="Highlight key/scale on fretboard"></select></label>
+<label>Key <select id="hlroot" aria-label="Highlight root note"></select></label>
+<label>PDF <select id="pdfmode" aria-label="PDF content"><option value="filled">With my notes</option><option value="blank">Blank staves</option></select></label>
+<button id="expdoc" class="btn" type="button">Export</button>
+<label class="btn" tabindex="0">Import<input id="impdoc" type="file" accept="application/json" hidden></label>
+<button id="clrdoc" class="btn" type="button">Clear marks</button>
+</div>
 <p id="note" role="status" aria-live="polite"></p>
+<p id="hint" class="hint"></p>
 <div id="prev"></div>
 <script src="js/theory.js"></script>
 <script src="js/render.js"></script>
 <script src="js/fretboard.js"></script>
+<script src="js/explorer.js"></script>
+<script src="js/doc.js"></script>
 <script src="js/manuscript.js"></script>
 <script>
-const FIELDS=['ori','fb','spc','tab','nts','npos','sys','str','frt','pap','pgs'];
-const DEFAULTS={ori:'p',fb:'each',spc:'real',tab:'1',nts:'2',npos:'each',sys:'5',str:'4',frt:'12',pap:'letter',pgs:'4'};
+const FIELDS=['ori','fb','spc','tab','nts','npos','sys','str','frt','pap','pgs','hl','hlroot','pdfmode'];
+const DEFAULTS={ori:'p',fb:'each',spc:'real',tab:'1',nts:'2',npos:'each',sys:'5',str:'4',frt:'12',pap:'letter',pgs:'4',hl:'off',hlroot:'0',pdfmode:'filled'};
 const STORE='bass-manuscript-settings';
+const DOCSTORE='bass-manuscript-doc';
 const el=id=>document.getElementById(id);
-let msg='';
+const T=BM.theory;
+let msg='',GEO=null,DIM={W:612,H:792};
+let doc=BM.doc.load(DOCSTORE);
+
+// Populate highlight menus from the theory engine.
+hl.innerHTML='<option value="off">Off</option>'+T.SCALE_GROUPS.map(gr=>`<optgroup label="${gr.label}">${gr.keys.map(k=>`<option value="${k}">${T.SCALE_LABELS[k]}</option>`).join('')}</optgroup>`).join('');
+hlroot.innerHTML=T.NAMES_SHARP.map((n,i)=>{const fl=T.NAMES_FLAT[i];return `<option value="${i}">${fl!==n?n+' / '+fl:n}</option>`}).join('');
 
 function setFrets(){
 const land=ori.value=='l',cur=frt.value,opts=land?['12','15','20','24']:['12','15','20'];
@@ -50,7 +69,7 @@ function collect(){const o={};FIELDS.forEach(f=>o[f]=el(f).value);return o;}
 
 function applyState(s){
 // order matters: orientation must be set before setFrets, frets after
-['ori','str','pap','fb','spc','tab','nts','npos','sys','pgs'].forEach(f=>{if(s[f]!=null&&s[f]!=='')el(f).value=s[f];});
+['ori','str','pap','fb','spc','tab','nts','npos','sys','pgs','hl','hlroot','pdfmode'].forEach(f=>{if(s[f]!=null&&s[f]!=='')el(f).value=s[f];});
 setFrets();
 if(s.frt!=null&&[...frt.options].some(o=>o.value==s.frt))frt.value=s.frt;
 }
@@ -69,18 +88,71 @@ history.replaceState(null,'','?'+new URLSearchParams(s).toString());
 
 function go(){
 const o={land:ori.value=='l',fb:fb.value,real:spc.value=='real',tab:tab.value=='1',notes:+nts.value,npos:npos.value,sys:+sys.value,str:+str.value,frt:+frt.value,paper:pap.value};
+o.highlight=hl.value!=='off'?{on:true,root:+hlroot.value,scaleType:hl.value,scheme:'chord'}:null;
 let n=Math.max(1,Math.min(50,Math.round(+pgs.value)||1));
 const p=BM.build(o);
-prev.innerHTML=BM.svg(p);
+GEO=p.systems;DIM={W:p.W,H:p.H};
+const dOps=BM.doc.annotationOps(doc,p.systems).concat(BM.doc.noteOps?BM.doc.noteOps(doc,p.systems,o):[]);
+const filled={W:p.W,H:p.H,ops:p.ops.concat(dOps)};
+prev.innerHTML=BM.svg(filled);
 note.textContent=msg+(p.n<o.sys?`Only ${p.n} systems fit with this layout, so the page uses ${p.n}.`:'');
 msg='';
-dl.href='data:application/pdf;base64,'+btoa(BM.pdf(p,n));
+const pdfPage=pdfmode.value==='blank'?p:filled;
+dl.href='data:application/pdf;base64,'+btoa(BM.pdf(pdfPage,n));
 dl.download=`bass-manuscript-${o.land?'landscape':'portrait'}-${o.str}str-${o.frt}fret-${p.n}up.pdf`;
 saveState();
+BM.doc.save(DOCSTORE,doc);
 }
 
+// --- Interaction: click to add/edit text annotations ---
+function updateHint(){
+const active=mode.value!=='off';
+prev.style.cursor=active?'crosshair':'default';
+hint.textContent=mode.value==='text'?'Click the sheet to add a text note. Click an existing note to edit it (clear the text to delete).':'';
+}
+function textInputAt(clientX,clientY,sx,sy,existing){
+const inp=document.createElement('input');
+inp.type='text';inp.className='annot-input';inp.value=existing?existing.text:'';
+inp.style.left=clientX+'px';inp.style.top=clientY+'px';
+document.body.appendChild(inp);inp.focus();
+let done=false;
+const commit=keep=>{
+if(done)return;done=true;const val=inp.value.trim();inp.remove();
+if(!keep)return;
+if(existing){if(val==='')doc.annotations.splice(doc.annotations.indexOf(existing),1);else existing.text=val;go();}
+else if(val!==''){const si=BM.doc.sysAt(GEO,sy);if(si>=0){const rel=BM.doc.toRel(GEO[si],sx,sy);doc.annotations.push({sys:si,fx:rel.fx,dy:rel.dy,text:val,size:9});go();}}
+};
+inp.addEventListener('keydown',ev=>{if(ev.key==='Enter'){ev.preventDefault();commit(true)}else if(ev.key==='Escape')commit(false)});
+inp.addEventListener('blur',()=>commit(true));
+}
+prev.addEventListener('click',e=>{
+if(mode.value==='off'||!GEO)return;
+const svg=prev.querySelector('svg');if(!svg)return;
+const r=svg.getBoundingClientRect();
+const sx=(e.clientX-r.left)*DIM.W/r.width,sy=(e.clientY-r.top)*DIM.H/r.height;
+if(mode.value==='text'){
+  const hit=BM.doc.hitAnnotation(doc,GEO,sx,sy);
+  textInputAt(e.clientX,e.clientY,sx,sy,hit>=0?doc.annotations[hit]:null);
+}
+});
+mode.addEventListener('input',updateHint);
+
+// --- Document export / import / clear ---
+expdoc.addEventListener('click',()=>{
+const a=document.createElement('a');
+a.href='data:application/json;charset=utf-8,'+encodeURIComponent(BM.doc.toJSON(doc));
+a.download='bass-manuscript-doc.json';a.click();
+note.textContent='Exported your marks as JSON.';
+});
+impdoc.addEventListener('change',e=>{
+const f=e.target.files[0];if(!f)return;const rd=new FileReader();
+rd.onload=()=>{try{doc=BM.doc.fromJSON(rd.result);go();note.textContent='Imported your marks.'}catch(err){note.textContent='Could not read that file.'}};
+rd.readAsText(f);e.target.value='';
+});
+clrdoc.addEventListener('click',()=>{doc=BM.doc.create();go();note.textContent='Cleared annotations and notes.';});
+
 ori.addEventListener('input',()=>{setFrets();go()});
-[fb,spc,tab,nts,npos,sys,str,frt,pap,pgs].forEach(e=>e.addEventListener('input',go));
+[fb,spc,tab,nts,npos,sys,str,frt,pap,pgs,hl,hlroot,pdfmode].forEach(e=>e.addEventListener('input',go));
 share.addEventListener('click',async()=>{
 saveState();
 try{await navigator.clipboard.writeText(location.href);note.textContent='Link copied to clipboard.'}
@@ -94,6 +166,7 @@ note.textContent='Settings reset to defaults.';
 });
 
 applyState(loadState());
+updateHint();
 go();
 </script>
 </body>
