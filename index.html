@@ -20,7 +20,7 @@
 <label>Frets <select id="frt" aria-label="Number of frets"><option value="12">12</option><option value="15">15</option></select></label>
 <label>Spacing <select id="spc" aria-label="Fret spacing"><option value="real">Realistic</option><option value="even">Even</option></select></label>
 <label>Paper <select id="pap" aria-label="Paper size"><option value="letter">Letter</option><option value="a4">A4</option></select></label>
-<label>Pages <input id="pgs" type="number" min="1" max="50" step="1" value="4" style="width:64px" aria-label="Number of pages"></label>
+<label>Pages <input id="pgs" type="number" min="1" max="50" step="1" value="1" style="width:64px" aria-label="Number of pages"></label>
 <a id="dl" class="btn" href="#" download="bass-manuscript.pdf">Download PDF</a>
 <button id="share" class="btn" type="button">Copy link</button>
 <button id="reset" class="btn" type="button">Reset</button>
@@ -32,7 +32,7 @@
 <script src="js/manuscript.js"></script>
 <script>
 const FIELDS=['ori','staff','tab','fb','sys','str','frt','spc','pap','pgs'];
-const DEFAULTS={ori:'p',staff:'1',tab:'1',fb:'none',sys:'6',str:'4',frt:'12',spc:'real',pap:'letter',pgs:'4'};
+const DEFAULTS={ori:'p',staff:'1',tab:'1',fb:'none',sys:'6',str:'4',frt:'12',spc:'real',pap:'letter',pgs:'1'};
 const STORE='bass-manuscript-settings';
 const el=id=>document.getElementById(id);
 let msg='';
