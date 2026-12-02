@@ -15,7 +15,7 @@
     const staff = !!o.staff, tab = !!o.tab, fbEach = o.fb === 'each';
     let top = 30; const bot = H - 30;
     if (o.fb === 'top') { top = 90; const ss = ns >= 6 ? 9 : ns == 5 ? 10 : 12; drawFB(top, ss, 1); top += (ns - 1) * ss + 56; }
-    const fss = ns >= 6 ? 6.5 : ns == 5 ? 7.5 : 9, ffh = (ns - 1) * fss, s = 7, sh = 28, ts = 6.5, th = (ns - 1) * ts, g2 = 30, g4 = tab ? 16 : 26;
+    const fss = ns >= 6 ? 6.5 : ns == 5 ? 7.5 : 9, ffh = (ns - 1) * fss, s = 9, sh = 4 * s, ts = 8.5, th = (ns - 1) * ts, g2 = 30, g4 = tab ? 16 : 26;
     const bh = (staff ? sh : 0) + (tab ? (staff ? g2 : 0) + th : 0) + (fbEach ? ((staff || tab) ? g4 : 0) + ffh + 8 : 0);
     if (bh <= 0) return { W, H, ops, n: 0 };   // no per-system elements selected
     const maxN = Math.max(1, Math.floor((bot - top) / (bh + 10))), n = Math.min(o.sys, maxN), slot = (bot - top) / n;
