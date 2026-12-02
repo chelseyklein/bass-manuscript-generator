@@ -1,5 +1,5 @@
-// Phase-1 refactor guard: load the js/ modules in a fake window and assert BM.build()
-// output matches the pre-refactor golden hashes (test/golden.json) across the option matrix.
+// Build stability guard: load the js/ modules in a fake window and assert BM.build()
+// output matches the golden hashes (test/golden.json) across the option matrix.
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
 const { combos } = require('./matrix.js');
 
@@ -24,8 +24,11 @@ list.forEach((o, i) => {
 });
 
 if (bad) { console.error(`REGRESSION: ${bad}/${list.length} combos differ. First:`, JSON.stringify(firstBad)); process.exit(1); }
-console.log(`OK: ${list.length} combos byte-identical to golden. Also verified build() now returns systems[] geometry.`);
-// sanity: geometry is present and sane
-const g = BM.build({ land: false, fb: 'each', real: true, tab: true, notes: 2, npos: 'each', sys: 5, str: 4, frt: 12, paper: 'letter' });
-if (!Array.isArray(g.systems) || g.systems.length !== g.n) { console.error('systems geometry missing/mismatched'); process.exit(1); }
-console.log(`geometry: ${g.systems.length} systems, first staffY=${g.systems[0].staffY.toFixed(1)}`);
+console.log(`OK: ${list.length} combos byte-identical to golden.`);
+// sanity: a fretboard-only system (no staff/tab) draws no barlines; staff-only draws them
+const fbOnly = BM.build({ land: false, fb: 'each', real: true, tab: false, staff: false, sys: 6, str: 4, frt: 12, paper: 'letter' });
+const staffOnly = BM.build({ land: false, fb: 'none', real: true, tab: false, staff: true, sys: 6, str: 4, frt: 12, paper: 'letter' });
+const barlines = p => p.ops.filter(o => o.t === 'l' && o.w === .8 && o.a === o.c).length; // vertical w=.8 lines
+if (barlines(fbOnly) !== 0) { console.error('fretboard-only should have no barlines'); process.exit(1); }
+if (barlines(staffOnly) < 2) { console.error('staff-only should have barlines'); process.exit(1); }
+console.log(`sanity: fretboard-only barlines=${barlines(fbOnly)}, staff-only barlines=${barlines(staffOnly)}`);

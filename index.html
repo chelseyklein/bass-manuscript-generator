@@ -9,62 +9,33 @@
 <body>
 <h1>Bass manuscript generator</h1>
 <nav><a href="index.html" aria-current="page">Manuscript</a> &middot; <a href="explorer.html">Key / scale explorer</a></nav>
+<p class="hint">Build a blank page to print. Pick which elements each system has (staff, tab, fretboard) — the same layout repeats down the page.</p>
 <div class="bar">
 <label>Orientation <select id="ori" aria-label="Orientation"><option value="p">Portrait</option><option value="l">Landscape</option></select></label>
-<label>Fretboard <select id="fb" aria-label="Fretboard diagram"><option value="each">Every system</option><option value="top">Once at top</option><option value="none">None</option></select></label>
-<label>Spacing <select id="spc" aria-label="Fret spacing"><option value="real">Realistic</option><option value="even">Even</option></select></label>
+<label>Staff <select id="staff" aria-label="Bass-clef staff"><option value="1" selected>On</option><option value="0">Off</option></select></label>
 <label>Tab <select id="tab" aria-label="Tablature staff"><option value="1">On</option><option value="0">Off</option></select></label>
-<label>Notes <select id="nts" aria-label="Notation lines"><option value="0">Off</option><option value="1">1 line</option><option value="2" selected>2 lines</option><option value="3">3 lines</option></select></label>
-<label>Notes pos <select id="npos" aria-label="Notes position"><option value="each">Each system</option><option value="top">Top only</option></select></label>
-<label>Systems <select id="sys" aria-label="Systems per page"><option>2</option><option>3</option><option>4</option><option selected>5</option><option>6</option><option>7</option><option>8</option><option>10</option><option>12</option></select></label>
+<label>Fretboard <select id="fb" aria-label="Fretboard diagram"><option value="each">Every system</option><option value="top">Once at top</option><option value="none" selected>None</option></select></label>
+<label>Systems <select id="sys" aria-label="Systems per page"><option>2</option><option>3</option><option>4</option><option>5</option><option selected>6</option><option>7</option><option>8</option><option>10</option><option>12</option></select></label>
 <label>Strings <select id="str" aria-label="Number of strings"><option value="4">4-string</option><option value="5">5-string</option><option value="6">6-string</option></select></label>
 <label>Frets <select id="frt" aria-label="Number of frets"><option value="12">12</option><option value="15">15</option></select></label>
+<label>Spacing <select id="spc" aria-label="Fret spacing"><option value="real">Realistic</option><option value="even">Even</option></select></label>
 <label>Paper <select id="pap" aria-label="Paper size"><option value="letter">Letter</option><option value="a4">A4</option></select></label>
 <label>Pages <input id="pgs" type="number" min="1" max="50" step="1" value="4" style="width:64px" aria-label="Number of pages"></label>
 <a id="dl" class="btn" href="#" download="bass-manuscript.pdf">Download PDF</a>
 <button id="share" class="btn" type="button">Copy link</button>
 <button id="reset" class="btn" type="button">Reset</button>
 </div>
-<div class="bar">
-<label>Edit <select id="mode" aria-label="Edit mode"><option value="off">Off</option><option value="note">Add notes</option><option value="rest">Add rests</option><option value="text">Add text</option><option value="erase">Erase</option></select></label>
-<label>Highlight key <select id="hl" aria-label="Highlight key/scale on fretboard"></select></label>
-<label>Key <select id="hlroot" aria-label="Highlight root note"></select></label>
-<label>PDF <select id="pdfmode" aria-label="PDF content"><option value="filled">With my notes</option><option value="blank">Blank staves</option></select></label>
-<button id="expdoc" class="btn" type="button">Export</button>
-<label class="btn" tabindex="0">Import<input id="impdoc" type="file" accept="application/json" hidden></label>
-<button id="clrdoc" class="btn" type="button">Clear marks</button>
-</div>
-<div class="bar">
-<label>Duration <select id="dur" aria-label="Note duration"><option value="whole">Whole</option><option value="half">Half</option><option value="quarter" selected>Quarter</option><option value="eighth">Eighth</option><option value="sixteenth">16th</option></select></label>
-<label>Dotted <select id="dot" aria-label="Dotted"><option value="0">No</option><option value="1">Yes</option></select></label>
-<label>Triplet <select id="trip" aria-label="Triplet"><option value="0">No</option><option value="1">Yes</option></select></label>
-<label>Time sig <select id="ts" aria-label="Time signature"><option>4/4</option><option>3/4</option><option>2/4</option><option>6/8</option><option>5/4</option><option>12/8</option></select></label>
-<label>Measures/line <select id="mps" aria-label="Measures per system"><option>1</option><option selected>2</option><option>3</option><option>4</option></select></label>
-<button id="undo" class="btn" type="button">Undo note</button>
-</div>
 <p id="note" role="status" aria-live="polite"></p>
-<p id="hint" class="hint"></p>
 <div id="prev" class="sheet"></div>
-<script src="js/theory.js"></script>
 <script src="js/render.js"></script>
 <script src="js/fretboard.js"></script>
-<script src="js/explorer.js"></script>
-<script src="js/notation.js"></script>
-<script src="js/doc.js"></script>
 <script src="js/manuscript.js"></script>
 <script>
-const FIELDS=['ori','fb','spc','tab','nts','npos','sys','str','frt','pap','pgs','hl','hlroot','pdfmode','dur','dot','trip','ts','mps'];
-const DEFAULTS={ori:'p',fb:'each',spc:'real',tab:'1',nts:'2',npos:'each',sys:'5',str:'4',frt:'12',pap:'letter',pgs:'4',hl:'off',hlroot:'0',pdfmode:'filled',dur:'quarter',dot:'0',trip:'0',ts:'4/4',mps:'2'};
+const FIELDS=['ori','staff','tab','fb','sys','str','frt','spc','pap','pgs'];
+const DEFAULTS={ori:'p',staff:'1',tab:'1',fb:'none',sys:'6',str:'4',frt:'12',spc:'real',pap:'letter',pgs:'4'};
 const STORE='bass-manuscript-settings';
-const DOCSTORE='bass-manuscript-doc';
 const el=id=>document.getElementById(id);
-const T=BM.theory;
-let msg='',GEO=null,DIM={W:612,H:792},NOTEPOS=[];
-let doc=BM.doc.load(DOCSTORE);
-
-// Populate highlight menus from the theory engine.
-hl.innerHTML='<option value="off">Off</option>'+T.SCALE_GROUPS.map(gr=>`<optgroup label="${gr.label}">${gr.keys.map(k=>`<option value="${k}">${T.SCALE_LABELS[k]}</option>`).join('')}</optgroup>`).join('');
-hlroot.innerHTML=T.NAMES_SHARP.map((n,i)=>{const fl=T.NAMES_FLAT[i];return `<option value="${i}">${fl!==n?n+' / '+fl:n}</option>`}).join('');
+let msg='';
 
 function setFrets(){
 const land=ori.value=='l',cur=frt.value,opts=land?['12','15','20','24']:['12','15','20'];
@@ -77,8 +48,8 @@ prev.style.maxWidth=land?'800px':'620px';
 function collect(){const o={};FIELDS.forEach(f=>o[f]=el(f).value);return o;}
 
 function applyState(s){
-// order matters: orientation must be set before setFrets, frets after
-['ori','str','pap','fb','spc','tab','nts','npos','sys','pgs','hl','hlroot','pdfmode','dur','dot','trip','ts','mps'].forEach(f=>{if(s[f]!=null&&s[f]!=='')el(f).value=s[f];});
+// orientation must be set before setFrets, frets after
+['ori','staff','tab','fb','sys','str','pap','spc','pgs'].forEach(f=>{if(s[f]!=null&&s[f]!=='')el(f).value=s[f];});
 setFrets();
 if(s.frt!=null&&[...frt.options].some(o=>o.value==s.frt))frt.value=s.frt;
 }
@@ -96,91 +67,20 @@ history.replaceState(null,'','?'+new URLSearchParams(s).toString());
 }
 
 function go(){
-const o={land:ori.value=='l',fb:fb.value,real:spc.value=='real',tab:tab.value=='1',notes:+nts.value,npos:npos.value,sys:+sys.value,str:+str.value,frt:+frt.value,paper:pap.value};
-o.highlight=hl.value!=='off'?{on:true,root:+hlroot.value,scaleType:hl.value,scheme:'chord'}:null;
-const tsp=ts.value.split('/');o.timeSig={num:+tsp[0],den:+tsp[1]};o.mps=+mps.value;
-o.showGrid=(mode.value==='note'||mode.value==='rest'||mode.value==='erase')||(doc.events&&doc.events.length>0);
+const o={land:ori.value=='l',fb:fb.value,real:spc.value=='real',tab:tab.value=='1',staff:staff.value=='1',sys:+sys.value,str:+str.value,frt:+frt.value,paper:pap.value};
 let n=Math.max(1,Math.min(50,Math.round(+pgs.value)||1));
 const p=BM.build(o);
-GEO=p.systems;DIM={W:p.W,H:p.H};
-const lay=BM.doc.eventsLayout(doc,p.systems,o);NOTEPOS=lay.positions;
-const dOps=lay.ops.concat(BM.doc.annotationOps(doc,p.systems));
-const filled={W:p.W,H:p.H,ops:p.ops.concat(dOps)};
-prev.innerHTML=BM.svg(filled);
-note.textContent=msg+(p.n<o.sys?`Only ${p.n} systems fit with this layout, so the page uses ${p.n}.`:'');
+prev.innerHTML=BM.svg(p);
+const none=!o.staff&&!o.tab&&o.fb!='each'&&o.fb!='top';
+note.textContent=msg+(none?'Select at least one element (staff, tab, or fretboard) to fill the page.':(p.n<o.sys?`Only ${p.n} systems fit with this layout, so the page uses ${p.n}.`:''));
 msg='';
-const pdfPage=pdfmode.value==='blank'?p:filled;
-dl.href='data:application/pdf;base64,'+btoa(BM.pdf(pdfPage,n));
-dl.download=`bass-manuscript-${o.land?'landscape':'portrait'}-${o.str}str-${o.frt}fret-${p.n}up.pdf`;
+dl.href='data:application/pdf;base64,'+btoa(BM.pdf(p,n));
+dl.download=`bass-manuscript-${o.land?'landscape':'portrait'}-${o.str}str-${o.frt}fret.pdf`;
 saveState();
-BM.doc.save(DOCSTORE,doc);
 }
-
-// --- Interaction: click to add/edit text annotations ---
-function updateHint(){
-const active=mode.value!=='off';
-prev.style.cursor=active?'crosshair':'default';
-const hints={note:'Pick a Duration, then click a pitch to add the next note — it flows into measures across the staff. Click a note to delete it; Undo removes the last. Highlight key colors notes by scale degree.',rest:'Click anywhere on the sheet to add a rest of the chosen Duration into the timeline. Click a rest to delete it.',text:'Click the sheet to add a text note. Click an existing note to edit it (clear the text to delete).',erase:'Click any placed note, rest, or text to delete it.'};
-hint.textContent=hints[mode.value]||'';
-}
-function textInputAt(clientX,clientY,sx,sy,existing){
-const inp=document.createElement('input');
-inp.type='text';inp.className='annot-input';inp.value=existing?existing.text:'';
-inp.style.left=clientX+'px';inp.style.top=clientY+'px';
-document.body.appendChild(inp);inp.focus();
-let done=false;
-const commit=keep=>{
-if(done)return;done=true;const val=inp.value.trim();inp.remove();
-if(!keep)return;
-if(existing){if(val==='')doc.annotations.splice(doc.annotations.indexOf(existing),1);else existing.text=val;go();}
-else if(val!==''){const si=BM.doc.sysAt(GEO,sy);if(si>=0){const rel=BM.doc.toRel(GEO[si],sx,sy);doc.annotations.push({sys:si,fx:rel.fx,dy:rel.dy,text:val,size:9});go();}}
-};
-inp.addEventListener('keydown',ev=>{if(ev.key==='Enter'){ev.preventDefault();commit(true)}else if(ev.key==='Escape')commit(false)});
-inp.addEventListener('blur',()=>commit(true));
-}
-prev.addEventListener('click',e=>{
-if(mode.value==='off'||!GEO)return;
-const svg=prev.querySelector('svg');if(!svg)return;
-const r=svg.getBoundingClientRect();
-const sx=(e.clientX-r.left)*DIM.W/r.width,sy=(e.clientY-r.top)*DIM.H/r.height;
-if(mode.value==='text'){
-  const hit=BM.doc.hitAnnotation(doc,GEO,sx,sy);
-  textInputAt(e.clientX,e.clientY,sx,sy,hit>=0?doc.annotations[hit]:null);
-}else if(mode.value==='note'){
-  const hn=BM.notation.hitEvent(NOTEPOS,sx,sy);
-  if(hn>=0){doc.events.splice(hn,1);go();return;}
-  const step=BM.doc.pitchAt(GEO,sx,sy);if(step==null)return;
-  doc.events.push({kind:'note',step,dur:dur.value,dots:+dot.value,tuplet:+trip.value?3:0});
-  go();note.textContent='Added '+(+trip.value?'triplet ':'')+(+dot.value?'dotted ':'')+dur.value+' '+BM.doc.staffPitchName(step)+'.';
-}else if(mode.value==='rest'){
-  const hn=BM.notation.hitEvent(NOTEPOS,sx,sy);
-  if(hn>=0){doc.events.splice(hn,1);go();return;}
-  doc.events.push({kind:'rest',dur:dur.value,dots:+dot.value,tuplet:+trip.value?3:0});
-  go();note.textContent='Added '+(+trip.value?'triplet ':'')+(+dot.value?'dotted ':'')+dur.value+' rest.';
-}else if(mode.value==='erase'){
-  const hn=BM.notation.hitEvent(NOTEPOS,sx,sy);if(hn>=0){doc.events.splice(hn,1);go();return;}
-  const ha=BM.doc.hitAnnotation(doc,GEO,sx,sy);if(ha>=0){doc.annotations.splice(ha,1);go();}
-}
-});
-mode.addEventListener('input',()=>{updateHint();go();});
-undo.addEventListener('click',()=>{if(doc.events.length){doc.events.pop();go();note.textContent='Removed last note.';}else note.textContent='Nothing to undo.';});
-
-// --- Document export / import / clear ---
-expdoc.addEventListener('click',()=>{
-const a=document.createElement('a');
-a.href='data:application/json;charset=utf-8,'+encodeURIComponent(BM.doc.toJSON(doc));
-a.download='bass-manuscript-doc.json';a.click();
-note.textContent='Exported your marks as JSON.';
-});
-impdoc.addEventListener('change',e=>{
-const f=e.target.files[0];if(!f)return;const rd=new FileReader();
-rd.onload=()=>{try{doc=BM.doc.fromJSON(rd.result);go();note.textContent='Imported your marks.'}catch(err){note.textContent='Could not read that file.'}};
-rd.readAsText(f);e.target.value='';
-});
-clrdoc.addEventListener('click',()=>{doc=BM.doc.create();go();note.textContent='Cleared annotations and notes.';});
 
 ori.addEventListener('input',()=>{setFrets();go()});
-[fb,spc,tab,nts,npos,sys,str,frt,pap,pgs,hl,hlroot,pdfmode,dur,dot,trip,ts,mps].forEach(e=>e.addEventListener('input',go));
+[staff,tab,fb,sys,str,frt,spc,pap,pgs].forEach(e=>e.addEventListener('input',go));
 share.addEventListener('click',async()=>{
 saveState();
 try{await navigator.clipboard.writeText(location.href);note.textContent='Link copied to clipboard.'}
@@ -194,7 +94,6 @@ note.textContent='Settings reset to defaults.';
 });
 
 applyState(loadState());
-updateHint();
 go();
 </script>
 </body>

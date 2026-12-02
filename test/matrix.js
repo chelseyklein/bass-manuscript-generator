@@ -6,12 +6,11 @@ function combos() {
     for (const fb of ['each', 'top', 'none'])
       for (const real of [true, false])
         for (const tab of [true, false])
-          for (const notes of [0, 1, 2, 3])
-            for (const npos of ['each', 'top'])
-              for (const str of [4, 5, 6])
-                for (const frt of [12, 15, 20, 24])
-                  for (const paper of ['letter', 'a4'])
-                    out.push({ land, fb, real, tab, notes, npos, sys: 5, str, frt, paper });
+          for (const staff of [true, false])
+            for (const str of [4, 5, 6])
+              for (const frt of [12, 15, 20, 24])
+                for (const paper of ['letter', 'a4'])
+                  out.push({ land, fb, real, tab, staff, sys: 6, str, frt, paper });
   return out;
 }
 module.exports = { combos };
