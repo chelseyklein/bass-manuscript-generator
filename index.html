@@ -15,6 +15,8 @@
 <label>Staff <select id="staff" aria-label="Bass-clef staff"><option value="1" selected>On</option><option value="0">Off</option></select></label>
 <label>Tab <select id="tab" aria-label="Tablature staff"><option value="1">On</option><option value="0">Off</option></select></label>
 <label>Fretboard <select id="fb" aria-label="Fretboard diagram"><option value="each">Every system</option><option value="top">Once at top</option><option value="none" selected>None</option></select></label>
+<label>Chord grid <select id="grid" aria-label="Chord-diagram grid"><option value="0" selected>Off</option><option value="3">3 per row</option><option value="4">4 per row</option><option value="5">5 per row</option><option value="6">6 per row</option></select></label>
+<label>Grid frets <select id="gfrt" aria-label="Frets per chord grid"><option value="4">4</option><option value="5" selected>5</option><option value="6">6</option></select></label>
 <label>Systems <select id="sys" aria-label="Systems per page"><option>2</option><option>3</option><option>4</option><option>5</option><option selected>6</option><option>7</option><option>8</option><option>10</option><option>12</option></select></label>
 <label>Strings <select id="str" aria-label="Number of strings"><option value="4">4-string</option><option value="5">5-string</option><option value="6">6-string</option></select></label>
 <label>Frets <select id="frt" aria-label="Number of frets"><option value="12">12</option><option value="15">15</option></select></label>
@@ -31,8 +33,8 @@
 <script src="js/fretboard.js"></script>
 <script src="js/manuscript.js"></script>
 <script>
-const FIELDS=['ori','staff','tab','fb','sys','str','frt','spc','pap','pgs'];
-const DEFAULTS={ori:'p',staff:'1',tab:'1',fb:'none',sys:'6',str:'4',frt:'12',spc:'real',pap:'letter',pgs:'1'};
+const FIELDS=['ori','staff','tab','fb','grid','gfrt','sys','str','frt','spc','pap','pgs'];
+const DEFAULTS={ori:'p',staff:'1',tab:'1',fb:'none',grid:'0',gfrt:'5',sys:'6',str:'4',frt:'12',spc:'real',pap:'letter',pgs:'1'};
 const STORE='bass-manuscript-settings';
 const el=id=>document.getElementById(id);
 let msg='';
@@ -49,7 +51,7 @@ function collect(){const o={};FIELDS.forEach(f=>o[f]=el(f).value);return o;}
 
 function applyState(s){
 // orientation must be set before setFrets, frets after
-['ori','staff','tab','fb','sys','str','pap','spc','pgs'].forEach(f=>{if(s[f]!=null&&s[f]!=='')el(f).value=s[f];});
+['ori','staff','tab','fb','grid','gfrt','sys','str','pap','spc','pgs'].forEach(f=>{if(s[f]!=null&&s[f]!=='')el(f).value=s[f];});
 setFrets();
 if(s.frt!=null&&[...frt.options].some(o=>o.value==s.frt))frt.value=s.frt;
 }
@@ -67,11 +69,11 @@ history.replaceState(null,'','?'+new URLSearchParams(s).toString());
 }
 
 function go(){
-const o={land:ori.value=='l',fb:fb.value,real:spc.value=='real',tab:tab.value=='1',staff:staff.value=='1',sys:+sys.value,str:+str.value,frt:+frt.value,paper:pap.value};
+const o={land:ori.value=='l',fb:fb.value,real:spc.value=='real',tab:tab.value=='1',staff:staff.value=='1',grid:+grid.value,gridFrets:+gfrt.value,sys:+sys.value,str:+str.value,frt:+frt.value,paper:pap.value};
 let n=Math.max(1,Math.min(50,Math.round(+pgs.value)||1));
 const p=BM.build(o);
 prev.innerHTML=BM.svg(p);
-const none=!o.staff&&!o.tab&&o.fb!='each'&&o.fb!='top';
+const none=!o.staff&&!o.tab&&o.fb!='each'&&o.fb!='top'&&!o.grid;
 note.textContent=msg+(none?'Select at least one element (staff, tab, or fretboard) to fill the page.':(p.n<o.sys?`Only ${p.n} systems fit with this layout, so the page uses ${p.n}.`:''));
 msg='';
 dl.href='data:application/pdf;base64,'+btoa(BM.pdf(p,n));
@@ -80,7 +82,7 @@ saveState();
 }
 
 ori.addEventListener('input',()=>{setFrets();go()});
-[staff,tab,fb,sys,str,frt,spc,pap,pgs].forEach(e=>e.addEventListener('input',go));
+[staff,tab,fb,grid,gfrt,sys,str,frt,spc,pap,pgs].forEach(e=>e.addEventListener('input',go));
 share.addEventListener('click',async()=>{
 saveState();
 try{await navigator.clipboard.writeText(location.href);note.textContent='Link copied to clipboard.'}
