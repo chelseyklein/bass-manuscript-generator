@@ -35,5 +35,12 @@ const colored = ops.filter(o => o.t === 'c' && Array.isArray(o.g)).length;
 if (colored < 20) { fails++; console.error(`FAIL explorer markers: only ${colored} colored markers`); } else console.log(`ok   explorer markers (${colored})`);
 if (!BM.svg(p).startsWith('<svg') || !BM.pdf(p, 1).startsWith('%PDF')) { fails++; console.error('FAIL explorer render output'); } else console.log('ok   explorer svg+pdf render');
 
+// Scale positions: G major, position 0 (root) -> box in frets [2,5] on a 4-string neck.
+// Root G at E-string fret 3 is red & in-box; B at E-string fret 7 is outside -> dimmed grey.
+const posH = BM.explorer.buildHighlights({ root: 7, scaleType: 'major', strings: 4, frets: 24, labels: 'note', scheme: 'position', position: 0, useFlats: null });
+eq('position: root in box (E fret3)', posH[3][3].color, [.85, .20, .20]);
+eq('position: 3rd in box (A fret2 = B)', posH[2][2].color, [.20, .62, .36]);
+eq('position: B on E fret7 dimmed', posH[3][7].color, [.85, .85, .85]);
+
 if (fails) { console.error(`\n${fails} failure(s)`); process.exit(1); }
 console.log('\nall theory/explorer checks passed');

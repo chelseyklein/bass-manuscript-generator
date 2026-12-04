@@ -28,26 +28,21 @@
   }
 
   // --- Scale positions ("boxes") ---
-  // Color a fretboard note by which playing position/box it belongs to, so the scale's
-  // shapes read as colored bands marching up the neck (each position = one mode of the
-  // parent scale, hence one color). Bass is tuned in fourths, so string s (from the lowest)
-  // opens 5 semitones above the one below it.
-  const POS_COLORS = [
-    [.85, .32, .30], [.90, .62, .20], [.58, .72, .25], [.24, .68, .46],
-    [.24, .58, .82], [.42, .42, .84], [.72, .40, .78]
-  ];
-  function positionIndex(rowIndex, fret, ns, rootPc, formula) {
-    const lowestPc = T.TUNINGS[ns][ns - 1], sIdx = ns - 1 - rowIndex;
-    const val = lowestPc + sIdx * 5 + fret - rootPc;
-    const within = ((val % 12) + 12) % 12, octave = Math.floor(val / 12);
-    const deg = formula.indexOf(within);
-    if (deg < 0) return 0;
-    const absStep = octave * formula.length + deg;   // scale-step index, absolute
-    return Math.floor((absStep - 3 * sIdx) / 3);      // group of 3 notes/string -> a box
-  }
-  function positionColor(rowIndex, fret, ns, rootPc, formula) {
-    const p = positionIndex(rowIndex, fret, ns, rootPc, formula);
-    return POS_COLORS[((p % POS_COLORS.length) + POS_COLORS.length) % POS_COLORS.length];
+  // A "position" is a playing box: the fretting hand stays in a ~4-fret window and crosses
+  // strings. There is one position per scale degree, anchored on that degree along the lowest
+  // string; the box is every scale note inside the fret window [anchor-1, anchor+2]. (Bass is
+  // tuned in fourths, so adjacent strings open 5 semitones apart.) We highlight one position at
+  // a time — the boxes overlap, so they can't all be colored cleanly at once.
+  const POS_DIM = [.85, .85, .85], POS_DIM_TEXT = [.55, .55, .55];
+  const POS_OUTLINE = [.20, .47, .80];
+  // Fret window for position p (0-based, anchored on scale degree p of the lowest string).
+  function positionWindow(p, ns, rootPc, scaleType) {
+    const lowestPc = T.TUNINGS[ns][ns - 1];
+    const formula = T.SCALES[scaleType] || T.SCALES.major;
+    const pp = ((p % formula.length) + formula.length) % formula.length;
+    const targetPc = (rootPc + formula[pp]) % 12;
+    const anchor = (((targetPc - lowestPc) % 12) + 12) % 12; // lowest fret of that degree
+    return { anchor, lo: anchor - 1, hi: anchor + 2 };
   }
 
   function labelText(info, mode) {
@@ -61,14 +56,24 @@
     const ns = cfg.strings, tuning = T.TUNINGS[ns], rootPc = cfg.root;
     const useFlats = cfg.useFlats != null ? cfg.useFlats : T.prefersFlats(rootPc);
     const formula = T.SCALES[cfg.scaleType] || T.SCALES.major;
+    const win = cfg.scheme === 'position' ? positionWindow(cfg.position || 0, ns, rootPc, cfg.scaleType) : null;
     const H = [];
     for (let k = 0; k < ns; k++) {
       const row = {};
       for (let f = 0; f <= cfg.frets; f++) {
         const info = T.fretInfo(tuning[k], f, rootPc, cfg.scaleType, useFlats);
         if (info.inScale) {
-          const color = cfg.scheme === 'position' ? positionColor(k, f, ns, rootPc, formula) : colorFor(info, cfg.scheme, formula.length);
-          row[f] = { color, label: labelText(info, cfg.labels), text: [1, 1, 1] };
+          if (win) {
+            // On the lowest string the box starts ON the anchor degree (you begin the pattern
+            // there); upper strings reach one fret below into the hand window.
+            const lb = k === ns - 1 ? win.anchor : win.lo;
+            const inBox = f >= lb && f <= win.hi;
+            row[f] = inBox
+              ? { color: colorFor(info, 'chord', formula.length), label: labelText(info, cfg.labels), text: [1, 1, 1] }
+              : { color: POS_DIM, label: labelText(info, cfg.labels), text: POS_DIM_TEXT };
+          } else {
+            row[f] = { color: colorFor(info, cfg.scheme, formula.length), label: labelText(info, cfg.labels), text: [1, 1, 1] };
+          }
         }
       }
       H.push(row);
@@ -83,7 +88,15 @@
     const ns = cfg.strings, names = STRING_NAMES[ns] || STRING_NAMES[4];
     ops.push({ t: 't', x: M, y: top + 12, s: `${T.pcName(cfg.root, cfg.useFlats != null ? cfg.useFlats : T.prefersFlats(cfg.root))} ${T.SCALE_LABELS[cfg.scaleType]}`, sz: 13, g: .15, mid: 0 });
     const fy = top + titleGap(cfg.markerR);
-    BM.fretboard.draw({ ops, M, W, fy, ss, ns, names, frt: cfg.frets, real: cfg.real, big: true, highlights: buildHighlights(cfg), markerR: cfg.markerR });
+    const geom = BM.fretboard.draw({ ops, M, W, fy, ss, ns, names, frt: cfg.frets, real: cfg.real, big: true, highlights: buildHighlights(cfg), markerR: cfg.markerR });
+    if (cfg.scheme === 'position') {
+      const win = positionWindow(cfg.position || 0, ns, cfg.root, cfg.scaleType);
+      const mr = cfg.markerR || 8, lo = Math.max(0, win.lo), hi = Math.min(cfg.frets, win.hi);
+      const x1 = lo <= 0 ? geom.nx : geom.pos(lo - 1), x2 = geom.pos(hi);
+      const y1 = fy - mr - 3, y2 = fy + (ns - 1) * ss + mr + 3;
+      const box = (a, b, c, d) => ops.push({ t: 'l', a, b, c, d, w: 1.4, g: POS_OUTLINE });
+      box(x1, y1, x2, y1); box(x1, y2, x2, y2); box(x1, y1, x1, y2); box(x2, y1, x2, y2);
+    }
     return fy + (ns - 1) * ss + FRET_LABEL;
   }
 
@@ -92,10 +105,13 @@
     const formula = T.SCALES[cfg.scaleType] || T.SCALES.major;
     const useFlats = cfg.useFlats != null ? cfg.useFlats : T.prefersFlats(cfg.root);
     if (cfg.scheme === 'position') {
+      const p = cfg.position || 0, win = positionWindow(p, cfg.strings, cfg.root, cfg.scaleType);
+      const lo = Math.max(0, win.lo), hi = Math.min(cfg.frets, win.hi);
       let x = M; const cy = top + 8;
-      ops.push({ t: 't', x, y: cy + 3, s: 'Positions:', sz: 9, g: .3, mid: 0 }); x += 54;
-      POS_COLORS.forEach((g, i) => { ops.push({ t: 'c', x, y: cy, r: 5, g }); ops.push({ t: 't', x: x + 8, y: cy + 3, s: String(i + 1), sz: 9, g: .2, mid: 0 }); x += 24; });
-      ops.push({ t: 't', x: x + 4, y: cy + 3, s: '— each color is one position / box (a mode of the scale)', sz: 9, g: .35, mid: 0 });
+      ops.push({ t: 't', x, y: cy + 3, s: `Position ${(((p % formula.length) + formula.length) % formula.length) + 1} of ${formula.length} · frets ${lo}–${hi}:`, sz: 9, g: .3, mid: 0 });
+      x += 150;
+      const dot = (g, lbl) => { ops.push({ t: 'c', x, y: cy, r: 5, g }); ops.push({ t: 't', x: x + 8, y: cy + 3, s: lbl, sz: 9, g: .2, mid: 0 }); x += 20 + lbl.length * 5.4 + 12; };
+      dot([.85, .20, .20], 'root'); dot([.20, .62, .36], '3rd'); dot([.20, .47, .80], '5th'); dot([.90, .55, .15], '7th'); dot([.46, .50, .58], 'other'); dot(POS_DIM, 'out of position');
       return cy + 20;
     }
     let x = M, cy = top + 8; const r = 5;
@@ -117,7 +133,10 @@
     const dot = (x, g, lbl) => { ops.push({ t: 'c', x, y, r: 5, g }); ops.push({ t: 't', x: x + 8, y: y + 3, s: lbl, sz: 9, g: .2, mid: 0 }); };
     let x = M;
     ops.push({ t: 't', x, y: y + 3, s: 'Colors:', sz: 9, g: .3, mid: 0 }); x += 42;
-    if (scheme === 'position') { POS_COLORS.forEach((g, i) => { dot(x, g, String(i + 1)); x += 22; }); dot(x + 6, [.5, .5, .5], 'each = one position/box'); }
+    if (scheme === 'position') {
+      for (const [g, lbl] of [[[.85, .20, .20], 'root'], [[.20, .62, .36], '3rd'], [[.20, .47, .80], '5th'], [[.90, .55, .15], '7th'], [[.46, .50, .58], 'other']]) { dot(x, g, lbl); x += 20 + lbl.length * 5.4 + 14; }
+      dot(x, POS_DIM, 'out of position');
+    }
     else if (scheme === 'degree') { dot(x, [.85, .20, .20], 'root'); x += 58; dot(x, hsl2rgb(160, .6, .5), 'by scale degree'); }
     else {
       for (const [g, lbl] of [[[.85, .20, .20], 'root'], [[.20, .62, .36], '3rd'], [[.20, .47, .80], '5th'], [[.90, .55, .15], '7th'], [[.46, .50, .58], 'other']]) { dot(x, g, lbl); x += 20 + lbl.length * 5.4 + 14; }

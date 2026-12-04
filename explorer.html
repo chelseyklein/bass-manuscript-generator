@@ -19,6 +19,7 @@
 <label>Labels <select id="lbl" aria-label="Marker labels"><option value="note" selected>Note names</option><option value="degree">Scale degree</option><option value="interval">Interval</option><option value="none">None</option></select></label>
 <label>Spelling <select id="acc" aria-label="Accidental spelling"><option value="auto" selected>Auto</option><option value="sharp">Sharps</option><option value="flat">Flats</option></select></label>
 <label>Colors <select id="clr" aria-label="Color scheme"><option value="chord" selected>Chord tones (R/3/5/7)</option><option value="degree">Rainbow by degree</option><option value="position">Scale positions (boxes)</option></select></label>
+<label id="poslbl">Position <select id="pos" aria-label="Scale position"></select></label>
 </div>
 <div class="bar">
 <button id="add" class="btn" type="button">+ Add to gallery</button>
@@ -34,8 +35,8 @@
 <script src="js/fretboard.js"></script>
 <script src="js/explorer.js"></script>
 <script>
-const FIELDS=['root','scale','str','frt','spc','sz','lbl','acc','clr'];
-const DEFAULTS={root:'0',scale:'major',str:'4',frt:'24',spc:'even',sz:'l',lbl:'note',acc:'auto',clr:'chord'};
+const FIELDS=['root','scale','str','frt','spc','sz','lbl','acc','clr','pos'];
+const DEFAULTS={root:'0',scale:'major',str:'4',frt:'24',spc:'even',sz:'l',lbl:'note',acc:'auto',clr:'chord',pos:'0'};
 const STORE='bass-explorer-settings';
 const el=id=>document.getElementById(id);
 const T=BM.theory;
@@ -47,10 +48,18 @@ scale.innerHTML=T.SCALE_GROUPS.map(gr=>`<optgroup label="${gr.label}">${gr.keys.
 let gallery=[]; // pinned diagrams: [{root:Number, scaleType:String}]
 
 function spellFlags(){return acc.value==='auto'?null:acc.value==='flat';}
-function sharedCfg(){return {strings:+str.value,frets:+frt.value,real:spc.value==='real',labels:lbl.value,scheme:clr.value,useFlats:spellFlags()};}
+function sharedCfg(){return {strings:+str.value,frets:+frt.value,real:spc.value==='real',labels:lbl.value,scheme:clr.value,position:+pos.value,useFlats:spellFlags()};}
 function currentCfg(){return Object.assign(sharedCfg(),{root:+root.value,scaleType:scale.value});}
 function ssFor(ns){return ns>=6?24:ns===5?27:30;}
 function diagName(d){const uf=spellFlags();return T.pcName(d.root,uf!=null?uf:T.prefersFlats(d.root))+' '+T.SCALE_LABELS[d.scaleType];}
+
+// Position dropdown: one entry per scale degree, labelled with the anchor note for the current root.
+function updatePositions(){
+  const formula=T.SCALES[scale.value]||T.SCALES.major,uf=spellFlags(),rp=+root.value,prev=+pos.value||0;
+  pos.innerHTML=formula.map((iv,i)=>{const nm=T.pcName((rp+iv)%12,uf!=null?uf:T.prefersFlats(rp));return `<option value="${i}">${i+1} &middot; ${nm}${i===0?' (root)':''}</option>`;}).join('');
+  pos.value=String(Math.max(0,Math.min(prev,formula.length-1)));
+}
+function syncPosVis(){poslbl.style.display=clr.value==='position'?'':'none';}
 
 function parseGallery(str){return (str||'').split(',').filter(Boolean).map(tok=>{const p=tok.split('.');return {root:+p[0],scaleType:p[1]};}).filter(d=>T.SCALES[d.scaleType]&&d.root>=0&&d.root<=11);}
 
@@ -93,6 +102,7 @@ return pages;
 }
 
 function go(){
+syncPosVis();updatePositions();
 renderChips();
 const pages=buildPages();
 prev.innerHTML=pages.map(p=>`<div class="page" style="max-width:${p.W+2}px">${BM.svg(p)}</div>`).join('');
@@ -111,7 +121,10 @@ catch(e){note.textContent='Copy the URL from the address bar to share this.'}
 });
 reset.addEventListener('click',()=>{try{localStorage.removeItem(STORE)}catch(e){}gallery=[];applyState(DEFAULTS);go();note.textContent='Reset to defaults.';});
 
-applyState(Object.assign({},DEFAULTS,loadState()));
+const initState=Object.assign({},DEFAULTS,loadState());
+applyState(initState);
+updatePositions(); // build #pos options before restoring its stored value (applyState skips empty selects)
+if(initState.pos!=null&&[...pos.options].some(o=>o.value==initState.pos))pos.value=initState.pos;
 go();
 </script>
 </body>
